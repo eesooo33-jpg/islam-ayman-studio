@@ -137,6 +137,8 @@ canvas.wave{display:block;width:100%;background:#0d0b0f;border:1px solid var(--l
 .genre{background:#120f14;border:1px solid var(--line);border-radius:14px;padding:12px;color:var(--text);cursor:pointer;text-align:center;font-family:inherit;display:grid;gap:2px;transition:.15s}
 .genre b{font-size:15px}.genre small{color:var(--muted);font-size:12px}
 .genre:hover{border-color:var(--wine3)}.genre.on{background:linear-gradient(180deg,var(--wine2),var(--wine));border-color:var(--wine2)}.genre.on small{color:#f2dfe5}
+.nmrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 10px;font-size:14px;color:var(--muted)}.nm{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:#120f14}.nm span{padding:7px 16px;cursor:pointer;font-weight:700;color:var(--muted);user-select:none}.nm span.on{background:linear-gradient(180deg,var(--wine2),var(--wine));color:#fff}
+input.ar-name{direction:rtl;text-align:right;font-family:inherit}
 .chips{display:flex;gap:8px;flex-wrap:wrap}.chip{background:#120f14;border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:13px;color:var(--muted)}.chip b{color:var(--text);margin-inline-start:4px}
 .daw{margin-top:18px;padding:16px;border:1px solid var(--line);border-radius:14px;background:#120f14}
 .lg{flex:none;display:inline-block;vertical-align:middle}
@@ -385,10 +387,11 @@ footer{text-align:center;color:#5d535a;font-size:12px;letter-spacing:3px;padding
       </div>
       <div id="s-edit" class="cols hidden" style="margin-top:6px">
         <div>
-          <label class="f">اسم الأغنية (فرانكو)</label>
+          <div class="nmrow">اكتب الأسماء: <div class="nm"><span data-v="franco">فرانكو (إنجليزي)</span><span data-v="arabic">بالعربي</span></div><span class="nmhint"></span></div>
+          <label class="f">اسم الأغنية <span class="mlbl">(فرانكو)</span></label>
           <input type="text" id="s-title" class="latin">
           <div class="orig" id="s-title-o"></div>
-          <label class="f">المطرب (فرانكو)</label>
+          <label class="f">المطرب <span class="mlbl">(فرانكو)</span></label>
           <input type="text" id="s-artist" class="latin">
           <div class="orig" id="s-artist-o"></div>
           <label class="f">اسم الملف الجديد</label>
@@ -419,10 +422,11 @@ footer{text-align:center;color:#5d535a;font-size:12px;letter-spacing:3px;padding
         <label class="chk" style="margin:0"><input type="checkbox" id="b-showtitle" data-keep> اسم الأغنية على الكفر</label>
         <span id="b-count" style="color:var(--muted);font-size:14px"></span>
       </div>
+      <div class="nmrow">اكتب الأسماء: <div class="nm"><span data-v="franco">فرانكو (إنجليزي)</span><span data-v="arabic">بالعربي</span></div><span class="nmhint"></span></div>
       <div class="note">الأغاني الأصلية مش هتتغير. لما تدوس "ظبّط كل الأغاني"، البرنامج هيسألك تحفظ النسخ الجديدة فين. وتقدر تعدّل أي اسم في الجدول قبل الحفظ.</div>
       <div id="b-area" class="hidden">
         <div class="tbl-wrap"><table>
-          <thead><tr><th style="width:30px"><input type="checkbox" id="b-all" checked></th><th>الاسم الأصلي</th><th>اسم الأغنية (فرانكو)</th><th>المطرب (فرانكو)</th><th>الحالة</th></tr></thead>
+          <thead><tr><th style="width:30px"><input type="checkbox" id="b-all" checked></th><th>الاسم الأصلي</th><th>اسم الأغنية <span class="mlbl">(فرانكو)</span></th><th>المطرب <span class="mlbl">(فرانكو)</span></th><th>الحالة</th></tr></thead>
           <tbody id="b-body"></tbody></table></div>
         <div class="progress" id="b-prog"><i></i></div>
         <div class="row" style="margin-top:16px"><button class="btn primary" id="b-run">ظبّط كل الأغاني</button></div>
@@ -924,12 +928,13 @@ const Store={
   async get(n){ if(APP) return await APP.store.get(n); try{return JSON.parse(localStorage.getItem('ia_'+n));}catch(e){return null;} },
   async set(n,v){ if(APP) return APP.store.set(n,v); try{localStorage.setItem('ia_'+n,JSON.stringify(v));}catch(e){} }
 };
-let SETTINGS={}, USERDICT={phrase:{},word:{}}, HISTORY=[];
+let SETTINGS={}, USERDICT={phrase:{},word:{},arPhrase:{},arWord:{}}, HISTORY=[];
 let _st=0; function saveSettings(){clearTimeout(_st);_st=setTimeout(()=>Store.set('settings',SETTINGS),300);}
 const dataReady=(async()=>{
   SETTINGS=await Store.get('settings')||{};
-  const f=await Store.get('franco'); if(f) USERDICT={phrase:f.phrase||{},word:f.word||{}};
+  const f=await Store.get('franco'); if(f) USERDICT={phrase:f.phrase||{},word:f.word||{},arPhrase:f.arPhrase||{},arWord:f.arWord||{}};
   HISTORY=await Store.get('history')||[];
+  setTimeout(()=>setNameMode(nameMode()),0);
   try{const a=localStorage.getItem('audd'); if(a&&SETTINGS['m-token']===undefined) SETTINGS['m-token']=a;}catch(e){}
   document.querySelectorAll('[data-keep]').forEach(el=>{
     const v=SETTINGS[el.id]; if(v!==undefined){ if(el.type==='checkbox') el.checked=v; else el.value=v; }
@@ -944,6 +949,7 @@ function logEdit(action,file,details){
 // when you correct a Franco name, remember it (the whole name, and each word)
 const frKey=s=>(s||'').replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();
 function learnFranco(orig,edited){
+  if(nameMode()==='arabic') return learnArabic(orig,edited);
   if(!orig||!edited||!AR.test(orig)) return;
   const auto=toFranco(orig); if(edited.trim()===auto.trim()) return;
   USERDICT.phrase[frKey(orig)]=edited.trim();
@@ -1251,8 +1257,8 @@ async function readTrack(file){
   const album = parsed.tags.TALB || '';
   const apic = parsed.frames.find(f=>f.id==='APIC');
   return {file,bytes,parsed,isMp3,ext:(file.name.match(/\.[^.]+$/)||['.mp3'])[0].toLowerCase(),
-    keepName: !AR.test(file.name) && !(parsed.tags.TIT2&&parsed.tags.TPE1), hasCover: !!apic, coverImg: apic ? apicImage(apic.data) : null,
-    oTitle:title,oArtist:artist,oAlbum:album,title:toFranco(title),artist:toFranco(artist),album:AR.test(album)?toFranco(album):''};
+    keepName: nameMode()!=='arabic' && !AR.test(file.name) && !(parsed.tags.TIT2&&parsed.tags.TPE1), hasCover: !!apic, coverImg: apic ? apicImage(apic.data) : null,
+    oTitle:title,oArtist:artist,oAlbum:album,title:nameIn(title),artist:nameIn(artist),album:nameMode()==='arabic'?album:(AR.test(album)?toFranco(album):'')};
 }
 const JUNK_ARTIST=/^\s*$|unknown|مجهول|غير معروف|various|www\.|\.(com|net|org)\b|mp3|download|تحميل/i;
 // English file names stay English (just cleaned); Arabic ones become "Artist - Title" in Franco
@@ -1385,7 +1391,7 @@ async function loadSingle(file){
       const cur=S; $('s-artist-o').textContent='بيدوّر على اسم المطرب…';
       const a=await lookupArtist(S.oTitle);
       if(cur===S){
-        if(a && !$('s-artist').value.trim()){ $('s-artist').value=toFranco(a); $('s-artist-o').textContent='المطرب من iTunes: '+a+' (اتأكد منه)'; refreshSingle(); }
+        if(a && !$('s-artist').value.trim()){ $('s-artist').value=nameIn(a); S.foundArtist=a; $('s-artist-o').textContent='المطرب من iTunes: '+a+' (اتأكد منه)'; refreshSingle(); }
         else if(!a) $('s-artist-o').textContent='ملقتش اسم المطرب، اكتبه بإيدك';
       }
     }
@@ -1448,7 +1454,7 @@ async function loadBatch(files,dir){
     const t=await readTrack(f); t.bytes=null; B.items.push(t);
     const tr=document.createElement('tr'); tr.dataset.i=i;
     tr.innerHTML=`<td><input type="checkbox" class="b-c" checked></td><td class="o" title="${esc(f.name)}">${esc(f.name)}</td>
-      <td><input type="text" class="latin b-t" value="${esc(t.title)}"></td><td><input type="text" class="latin b-a" value="${esc(t.artist)}"></td>
+      <td><input type="text" class="${nameMode()==='arabic'?'ar-name':'latin'} b-t" value="${esc(t.title)}"></td><td><input type="text" class="${nameMode()==='arabic'?'ar-name':'latin'} b-a" value="${esc(t.artist)}"></td>
       <td class="st">${!t.isMp3?'اسم بس':t.hasCover?'جاهزة · كفر أصلي':'جاهزة'}</td>`;
     tb.appendChild(tr);
   }
@@ -1467,12 +1473,128 @@ async function findArtists(){
     inp.placeholder='بيدوّر…';
     const a=await lookupArtist(t.oTitle);
     if(run!==B) return;
-    if(a && !inp.value.trim()){ inp.value=toFranco(a); inp.title='من iTunes: '+a; inp.style.borderColor='var(--warn)'; }
+    if(a && !inp.value.trim()){ t.foundArtist=a; inp.value=nameIn(a); inp.title='من iTunes: '+a; inp.style.borderColor='var(--warn)'; }
     inp.placeholder= a? '' : 'مش معروف';
     await new Promise(r=>setTimeout(r,3100));
   }
 }
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- names in Arabic letters: the words are written as they sound, NOT translated ----------
+   "Tamally Ma3ak" → "تملي معاك", "Amr Diab" → "عمرو دياب", "Shape of You" → "شيب أوف يو". Arabic names stay as they are. */
+const nameMode=()=>SETTINGS.nameMode==='arabic'?'arabic':'franco';
+const nameIn=t=>nameMode()==='arabic'?toArabic(t):toFranco(t);
+const EN_AR={the:'ذا',you:'يو',your:'يور',me:'مي',my:'ماي',i:'آي',im:'آيم',love:'لاف',baby:'بيبي',feat:'فيت',ft:'فيت',remix:'ريمكس',mix:'ميكس',
+  edit:'إيديت',extended:'إكستندد',original:'أوريجينال',version:'فيرجن',live:'لايف',dj:'دي جي',mc:'إم سي',vs:'ضد',and:'آند',of:'أوف',in:'إن',on:'أون',
+  to:'تو',for:'فور',with:'ويذ',night:'نايت',dance:'دانس',girl:'جيرل',boy:'بوي',heart:'هارت',time:'تايم',life:'لايف',world:'وورلد',party:'بارتي',
+  house:'هاوس',club:'كلاب',music:'ميوزك',song:'سونج',one:'وان',no:'نو',yes:'يس',go:'جو',oh:'أوه',yeah:'ييه',hey:'هاي',wow:'واو',bad:'باد',good:'جود',
+  all:'أول',we:'وي',are:'آر',is:'إز',it:'إت',be:'بي',like:'لايك',just:'جاست',never:'نيفر',back:'باك',up:'أب',down:'داون',out:'أوت',now:'ناو',
+  tonight:'تونايت',summer:'سامر',fire:'فاير',gold:'جولد',king:'كينج',queen:'كوين',star:'ستار',dream:'دريم',crazy:'كريزي',sweet:'سويت',lady:'ليدي',
+  mama:'ماما',papa:'بابا',bass:'باس',drop:'دروب',beat:'بيت',vip:'في آي بي',intro:'إنترو',outro:'أوترو',acapella:'أكابيلا',instrumental:'إنسترومنتال',
+  dub:'داب',radio:'راديو',cover:'كفر',megamix:'ميجاميكس',mashup:'ماش أب',bootleg:'بوتليج',rework:'ريوورك',afro:'أفرو',techno:'تكنو',deep:'ديب',tech:'تك',
+  latin:'لاتين',reggaeton:'ريجاتون',rnb:'آر إن بي',hiphop:'هيب هوب',rap:'راب',trap:'تراب',pop:'بوب',rock:'روك',
+  maak:'معاك',maaya:'معايا',ein:'عين',eineek:'عينيك',einy:'عيني',ala:'على',aala:'على',alaa:'على',toul:'طول',lak:'لك',leek:'ليك',fi:'في',fe:'في',
+  men:'من',mesh:'مش',eh:'إيه',leh:'ليه',kol:'كل',ahla:'أحلى',ahlan:'أهلا',albi:'قلبي',alby:'قلبي',amar:'قمر',aleek:'عليك',haga:'حاجة',mashaer:'مشاعر',
+  aaber:'عابر',sabeel:'سبيل',shape:'شيب',lights:'لايتس',light:'لايت',number:'نمبر',ed:'إد',sheeran:'شيران',weeknd:'ويكند',blinding:'بلايندينج',
+  ya3ni:'يعني',yaani:'يعني',keda:'كده',kida:'كده',awy:'أوي',ebn:'ابن',bent:'بنت',el:'ال',
+  habibi:'حبيبي',habibti:'حبيبتي',yalla:'يلا',ya:'يا',ana:'انا',enta:'انت',enti:'انتي',inta:'انت',inti:'انتي',ahmed:'أحمد',mohamed:'محمد',mohammed:'محمد',
+  muhammad:'محمد',amr:'عمرو',hamaki:'حماقي',islam:'إسلام',ayman:'أيمن',tamer:'تامر',hosny:'حسني',sherine:'شيرين',nancy:'نانسي',ajram:'عجرم',
+  wegz:'ويجز',elissa:'إليسا',haifa:'هيفاء',ruby:'روبي',angham:'أنغام',assala:'أصالة',saad:'سعد',hakim:'حكيم',mounir:'منير',kadim:'كاظم',
+  saher:'الساهر',nawal:'نوال',ragheb:'راغب',alama:'علامة',wael:'وائل',kfoury:'كفوري',jassim:'جسمي',hussain:'حسين',hussein:'حسين',omar:'عمر'};
+let _rev=null;
+function revDict(){
+  if(_rev) return _rev;
+  const one={}, two={}, norm={};
+  const nz=x=>x.toLowerCase().replace(/7/g,'h').replace(/3/g,'a').replace(/2/g,'').replace(/5/g,'kh').replace(/ou/g,'o').replace(/ee/g,'i').replace(/y$/,'i');
+  for(const [ar,fr] of Object.entries(DICT)){
+    const k=fr.toLowerCase();
+    if(/\s/.test(k)){ if(!two[k]) two[k]=ar; continue; }
+    if(!one[k]) one[k]=ar; const n=nz(k); if(!norm[n]) norm[n]=ar;
+  }
+  return _rev={one,two,norm,nz};
+}
+const arKey=s=>(s||'').toLowerCase().replace(/\s+/g,' ').trim();
+function arabicWord(w){
+  const low=w.toLowerCase(); if(!/[a-z0-9]/.test(low)||/^\d+$/.test(low)) return w;
+  if(USERDICT.arWord&&USERDICT.arWord[low]) return USERDICT.arWord[low];
+  if(EN_AR[low]) return EN_AR[low];
+  const R=revDict(); if(R.one[low]) return R.one[low]; const n=R.nz(low); if(R.norm[n]) return R.norm[n];
+  return spellArabic(low);
+}
+// letter by letter: sh→ش kh→خ gh→غ 7→ح 3→ع 2→ق 5→خ … short vowels mostly dropped, long ones written
+function spellArabic(s){
+  const DIG={'2':'ق','3':'ع','5':'خ','6':'ط','7':'ح','8':'غ','9':'ق'};
+  const TWO={sh:'ش',kh:'خ',gh:'غ',th:'ث',dh:'ذ',ch:'تش',ph:'ف',ck:'ك',ou:'و',oo:'و',ee:'ي',ei:'ي',ie:'ي',ii:'ي',uu:'و',aa:'ا',ai:'اي',ay:'اي',ea:'ي',qu:'كو'};
+  const ONE={b:'ب',c:'ك',d:'د',f:'ف',g:'ج',h:'ه',j:'ج',k:'ك',l:'ل',m:'م',n:'ن',p:'ب',q:'ق',r:'ر',s:'س',t:'ت',v:'ف',w:'و',x:'كس',y:'ي',z:'ز'};
+  const V=/[aeiou]/, isC=ch=>!!ch&&/[a-z2-9]/.test(ch)&&!V.test(ch);
+  let out='', last='';
+  for(let i=0;i<s.length;i++){
+    const c=s[i], nx=s[i+1], end=i===s.length-1, first=i===0;
+    if(DIG[c]){ out+=DIG[c]; last=c; continue; }
+    if(!/[a-z]/.test(c)){ out+=c; last=''; continue; }
+    const two=s.substr(i,2);
+    if(TWO[two] && !(two==='ay'&&s[i+2]&&V.test(s[i+2]))){ out+=(first&&/^[aeiou]/.test(two)&&TWO[two][0]!=='ا'?'ا':'')+TWO[two]; i++; last=two; continue; }
+    if(V.test(c)){
+      if(first){ out+= (c==='o'||c==='u')?'او':(c==='i'&&nx&&isC(nx)&&s[i+2]&&V.test(s[i+2]))?'ا':'ا'; last=c; continue; }
+      if(end){ out+= c==='a'?'ا':c==='e'||c==='i'?'ي':'و'; continue; }
+      if(c==='i') out+='ي'; else if(c==='o'||c==='u'){ if(!(isC(nx)&&(isC(s[i+2])||i+2>=s.length))) out+='و'; }
+      else if(c==='a'){ const rest=s.slice(i+1); if(/^[b-df-hj-np-tv-z2-9]$/.test(rest)||/^(sh|kh|gh|th)$/.test(rest)) out+='ا'; }
+      last=c; continue;
+    }
+    if(c===last) continue;                                   // doubled letters: write once
+    if(c==='c'&&nx&&/[eiy]/.test(nx)){ out+='س'; last=c; continue; }
+    if(c==='y'&&first){ out+='ي'; last=c; continue; }
+    if(c==='h'&&end&&out) { out+='ه'; continue; }
+    out+=ONE[c]||c; last=c;
+  }
+  return out;
+}
+function toArabic(text){
+  if(!text) return '';
+  const mine=USERDICT.arPhrase&&USERDICT.arPhrase[arKey(text)]; if(mine) return mine;   // your own correction
+  const R=revDict();
+  const parts=text.split(/(\s+|[\-–—_,.()\[\]&+|/]+)/);
+  const out=[];
+  for(let i=0;i<parts.length;i++){
+    const p=parts[i];
+    if(!/[a-z0-9]/i.test(p)||AR.test(p)){ out.push(p); continue; }
+    const nxt=parts[i+2], sp=parts[i+1];
+    if(nxt&&/^\s+$/.test(sp||'')&&R.two[(p+' '+nxt).toLowerCase()]){ out.push(R.two[(p+' '+nxt).toLowerCase()]); i+=2; continue; }
+    if(/^(el|al)$/i.test(p)&&nxt&&/^\s+$/.test(sp||'')&&/[a-z0-9]/i.test(nxt)){ out.push('ال'+arabicWord(nxt).replace(/^ا(?=.)/,'')); i+=2; continue; }
+    if(/^(w|wa|we)$/i.test(p)&&nxt&&/^\s+$/.test(sp||'')&&/[a-z0-9]/i.test(nxt)&&!/^(we)$/i.test(p)){ out.push('و'+arabicWord(nxt)); i+=2; continue; }
+    if(/^x$/i.test(p)){ out.push('x'); continue; }
+    out.push(arabicWord(p));
+  }
+  return out.join('').replace(/,/g,'،').replace(/\s+/g,' ').trim();
+}
+function learnArabic(orig,edited){
+  if(!orig||!edited||AR.test(orig)||!AR.test(edited)) return;
+  if(edited.trim()===toArabic(orig).trim()) return;
+  USERDICT.arPhrase=USERDICT.arPhrase||{}; USERDICT.arWord=USERDICT.arWord||{};
+  USERDICT.arPhrase[arKey(orig)]=edited.trim();
+  const ow=orig.trim().split(/\s+/), ew=edited.trim().split(/\s+/);
+  if(ow.length===ew.length) ow.forEach((w,i)=>{ const l=w.toLowerCase(); if(/[a-z]/.test(l)&&arabicWord(l)!==ew[i]) USERDICT.arWord[l]=ew[i]; });
+  Store.set('franco',USERDICT);
+}
+// switch Franco ⇄ Arabic: every name on screen is rewritten from the original
+function setNameMode(m){
+  SETTINGS.nameMode=m; saveSettings();
+  const ar=m==='arabic';
+  document.querySelectorAll('.nm span').forEach(x=>x.classList.toggle('on',x.dataset.v===m));
+  document.querySelectorAll('.mlbl').forEach(x=>x.textContent=ar?'(بالعربي)':'(فرانكو)');
+  document.querySelectorAll('.nmhint').forEach(x=>x.textContent=ar?'الكلام بيتكتب بحروف عربي زي ما بيتنطق، من غير ترجمة. لو فيه كلمة غلط عدّلها، والبرنامج هيفتكرها.':'');
+  for(const el of [$('s-title'),$('s-artist')]){ el.classList.toggle('latin',!ar); el.classList.toggle('ar-name',ar); }
+  if(S){ S.keepName=!ar&&!AR.test(S.file.name)&&!(S.parsed.tags.TIT2&&S.parsed.tags.TPE1);
+    $('s-title').value=nameIn(S.oTitle); $('s-artist').value=nameIn(S.oArtist||S.foundArtist||''); refreshSingle(); }
+  B.items.forEach((t,i)=>{
+    const tr=document.querySelector(`#b-body tr[data-i="${i}"]`); if(!tr) return;
+    t.keepName=!ar&&!AR.test(t.file.name)&&!(t.parsed.tags.TIT2&&t.parsed.tags.TPE1);
+    const ti=tr.querySelector('.b-t'), ai=tr.querySelector('.b-a');
+    ti.value=nameIn(t.oTitle); ai.value=nameIn(t.oArtist||t.foundArtist||'');
+    for(const el of [ti,ai]){ el.classList.toggle('latin',!ar); el.classList.toggle('ar-name',ar); }
+  });
+}
+document.querySelectorAll('.nm span').forEach(x=>x.onclick=()=>setNameMode(x.dataset.v));
 $('b-all').onchange=e=>document.querySelectorAll('.b-c').forEach(c=>c.checked=e.target.checked);
 $('b-run').onclick=async()=>{
   const rows=[...document.querySelectorAll('#b-body tr')].filter(r=>r.querySelector('.b-c').checked);
