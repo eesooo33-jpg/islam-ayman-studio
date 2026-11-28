@@ -105,6 +105,21 @@ ipcMain.handle('write-file', (e, dir, name, data) => {
   while (fs.existsSync(p)) p = path.join(dir, `${base} (${n++})${ext}`);
   fs.writeFileSync(p, Buffer.from(data)); return p;
 });
+// replace an original song with the fixed one: the original goes to the Recycle Bin (it can be restored from there)
+ipcMain.handle('replace-file', async (e, oldPath, newName, data) => {
+  const op = path.resolve(String(oldPath || ''));
+  if (!AUDIO_RE.test(op) || ![...allowedDirs].some(d => op.startsWith(path.resolve(d) + path.sep)) || !fs.existsSync(op)) throw new Error('not allowed');
+  newName = path.basename(String(newName || '')).replace(/[\\/:*?"<>|]+/g, ' ').trim();
+  if (!AUDIO_RE.test(newName)) throw new Error('bad name');
+  const dir = path.dirname(op);
+  const tmp = path.join(dir, '.ia-' + Date.now() + '-' + Math.random().toString(36).slice(2) + '.tmp');
+  fs.writeFileSync(tmp, Buffer.from(data));
+  try { await shell.trashItem(op); }
+  catch (err) { fs.rmSync(tmp, { force: true }); throw new Error('مقدرتش أشيل الأصلي: ' + err.message); }
+  let p = path.join(dir, newName), n = 2; const ext = path.extname(newName), base = newName.slice(0, newName.length - ext.length);
+  while (fs.existsSync(p)) p = path.join(dir, `${base} (${n++})${ext}`);
+  fs.renameSync(tmp, p); return p;
+});
 ipcMain.handle('show-in-folder', (e, p) => { if (typeof p === 'string' && fs.existsSync(p)) shell.showItemInFolder(p); });
 
 /* ---------- song recognition (ACRCloud / AudD), called from the app itself, not a web page ---------- */

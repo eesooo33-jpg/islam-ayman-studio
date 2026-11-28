@@ -1,7 +1,7 @@
 {
- "version": "1.15.1",
- "shell": 1,
- "notes": "جديد: تقدر تكتب أسامي الأغاني بالعربي (زي ما بتتنطق، من غير ترجمة) أو فرانكو",
+ "version": "1.16.0",
+ "shell": 2,
+ "notes": "جديد: البرنامج بيتعلم طريقة كتابتك للأسامي العربي بحروف إنجليزي، وبيسألك تبدّل الأغاني الأصلية ولا تحفظها في مكان تاني",
  "app": {
   "files": {
    "fp.js": "6e9830e633eb606279d6a53df68bc49acaac2c0f71f7e34ad0cf564ff0d8f762",
@@ -17,7 +17,7 @@
    "icons/reels.png": "66b17d8d095a0f8d0a33d15650ff9ec27d77b353ff280ddb10a593712432219e",
    "icons/sampler.png": "8cc5b7404572c8ba2cb180a9fc13454ca3d9ee47f5682bbbd76a26ef5b9c765d",
    "icons/speaker.png": "496ee096b63389fcd2dd15a09d43ce4a4b28bf6dc02196289093d8441d6b5e07",
-   "index.html": "16b3a1d8abf2af4426604b5ae454802b29b41e7c3a41787316770ad84e8ad7ad",
+   "index.html": "cef0c980b7149ed3e080b982461da6802ace404ab5608ced0c973b1e6a03a7c2",
    "lame.min.js": "15d285e2587b3bdbfd18a68de6ce07cc074f7480a82c3815da2dc1c348ec6df4"
   }
  },
@@ -26,7 +26,7 @@
    "Windows-Setup/setup00.part",
    "Windows-Setup/setup01.part"
   ],
-  "size": 191396639,
-  "sha256": "a0b81b8516bc0b0eeeedafd1c8c0f5827c1e03d0c4916fce769801fe60da2324"
+  "size": 191400186,
+  "sha256": "d485415a8f4eb2fad877155bd3c74bf0ca3c92f28257ed93422992a5a0d0bf8d"
  }
 }

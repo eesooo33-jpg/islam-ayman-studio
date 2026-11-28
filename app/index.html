@@ -137,6 +137,7 @@ canvas.wave{display:block;width:100%;background:#0d0b0f;border:1px solid var(--l
 .genre{background:#120f14;border:1px solid var(--line);border-radius:14px;padding:12px;color:var(--text);cursor:pointer;text-align:center;font-family:inherit;display:grid;gap:2px;transition:.15s}
 .genre b{font-size:15px}.genre small{color:var(--muted);font-size:12px}
 .genre:hover{border-color:var(--wine3)}.genre.on{background:linear-gradient(180deg,var(--wine2),var(--wine));border-color:var(--wine2)}.genre.on small{color:#f2dfe5}
+.ask-bg{position:fixed;inset:0;z-index:80;background:rgba(5,4,6,.7);display:grid;place-items:center;padding:16px}.ask{background:linear-gradient(160deg,#1d1820,#141016);border:1px solid var(--wine2);border-radius:18px;padding:22px;max-width:520px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.7)}.ask h3{margin:0 0 8px}.ask p{color:var(--muted);line-height:1.8;margin:0 0 16px}.ask-btns{display:grid;gap:10px}.ask-btns .btn{text-align:right;line-height:1.6}.ask-btns small{display:block;color:var(--muted);font-weight:400}
 .nmrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 10px;font-size:14px;color:var(--muted)}.nm{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:#120f14}.nm span{padding:7px 16px;cursor:pointer;font-weight:700;color:var(--muted);user-select:none}.nm span.on{background:linear-gradient(180deg,var(--wine2),var(--wine));color:#fff}
 input.ar-name{direction:rtl;text-align:right;font-family:inherit}
 .chips{display:flex;gap:8px;flex-wrap:wrap}.chip{background:#120f14;border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:13px;color:var(--muted)}.chip b{color:var(--text);margin-inline-start:4px}
@@ -423,7 +424,7 @@ footer{text-align:center;color:#5d535a;font-size:12px;letter-spacing:3px;padding
         <span id="b-count" style="color:var(--muted);font-size:14px"></span>
       </div>
       <div class="nmrow">اكتب الأسماء: <div class="nm"><span data-v="franco">فرانكو (إنجليزي)</span><span data-v="arabic">بالعربي</span></div><span class="nmhint"></span></div>
-      <div class="note">الأغاني الأصلية مش هتتغير. لما تدوس "ظبّط كل الأغاني"، البرنامج هيسألك تحفظ النسخ الجديدة فين. وتقدر تعدّل أي اسم في الجدول قبل الحفظ.</div>
+      <div class="note">لما تدوس "ظبّط كل الأغاني"، البرنامج هيسألك: تبدّل الأغاني الأصلية بالجديدة، ولا تحفظ الجديدة في مكان تاني. وتقدر تعدّل أي اسم في الجدول قبل الحفظ. ولو في الفولدر أغاني عربي مكتوبة بحروف إنجليزي، البرنامج بيتعلم طريقة كتابتك منها ويكتب الباقي بنفس الطريقة.</div>
       <div id="b-area" class="hidden">
         <div class="tbl-wrap"><table>
           <thead><tr><th style="width:30px"><input type="checkbox" id="b-all" checked></th><th>الاسم الأصلي</th><th>اسم الأغنية <span class="mlbl">(فرانكو)</span></th><th>المطرب <span class="mlbl">(فرانكو)</span></th><th>الحالة</th></tr></thead>
@@ -932,7 +933,7 @@ let SETTINGS={}, USERDICT={phrase:{},word:{},arPhrase:{},arWord:{}}, HISTORY=[];
 let _st=0; function saveSettings(){clearTimeout(_st);_st=setTimeout(()=>Store.set('settings',SETTINGS),300);}
 const dataReady=(async()=>{
   SETTINGS=await Store.get('settings')||{};
-  const f=await Store.get('franco'); if(f) USERDICT={phrase:f.phrase||{},word:f.word||{},arPhrase:f.arPhrase||{},arWord:f.arWord||{}};
+  const f=await Store.get('franco'); if(f) USERDICT={phrase:f.phrase||{},word:f.word||{},arPhrase:f.arPhrase||{},arWord:f.arWord||{},learned:f.learned||{},arLearned:f.arLearned||{},style:f.style||{}};
   HISTORY=await Store.get('history')||[];
   setTimeout(()=>setNameMode(nameMode()),0);
   try{const a=localStorage.getItem('audd'); if(a&&SETTINGS['m-token']===undefined) SETTINGS['m-token']=a;}catch(e){}
@@ -1094,6 +1095,7 @@ function francoWord(w){
   if(!AR.test(w)) return w;
   const clean = w.replace(/[ً-ٰٟـ]/g,'');
   if(USERDICT.word[clean]) return USERDICT.word[clean];
+  if(USERDICT.learned&&USERDICT.learned[clean]) return USERDICT.learned[clean];
   if(DICT[clean]) return DICT[clean];
   // "ال" prefix
   if(/^(ال|إل)/.test(clean) && clean.length>3){
@@ -1148,7 +1150,7 @@ function toFranco(text){
   const mine=USERDICT.phrase[frKey(text)]; if(mine) return mine;   // your own correction
   text = text.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/،/g,',');
   const parts = text.split(/(\s+|[\-–—_,.()\[\]&+|/]+)/);
-  return parts.map(p=>AR.test(p)?cap(francoWord(p)):p).join('').replace(/\s+/g,' ').trim();
+  return parts.map(p=>{ if(!AR.test(p)) return p; const c=frClean(p), mine=USERDICT.word[c]||(USERDICT.learned&&USERDICT.learned[c]); const fw=francoWord(p); return mine?fw:cap(styleFix(fw)); }).join('').replace(/\s+/g,' ').trim();
 }
 const fixName = s => cleanName(s);   // clean always; Franco only happens for Arabic
 
@@ -1458,8 +1460,10 @@ async function loadBatch(files,dir){
       <td class="st">${!t.isMp3?'اسم بس':t.hasCover?'جاهزة · كفر أصلي':'جاهزة'}</td>`;
     tb.appendChild(tr);
   }
+  const L=learnFromNames(B.items);
+  setNameMode(nameMode());      // rewrite every name using what was just learned
   findArtists();
-  $('b-count').textContent=`${files.length} أغنية`;
+  $('b-count').textContent=`${files.length} أغنية`+(L.songs?` · اتعلمت طريقة كتابتك من ${L.songs} أغنية`+(L.words?` (${L.words} كلمة جديدة)`:''):'');
   $('b-area').classList.toggle('hidden',!files.length); $('b-msg').className='msg';
   if(!files.length) $('b-count').textContent='مفيش أغاني في الفولدر ده';
   busy(false);
@@ -1517,6 +1521,7 @@ const arKey=s=>(s||'').toLowerCase().replace(/\s+/g,' ').trim();
 function arabicWord(w){
   const low=w.toLowerCase(); if(!/[a-z0-9]/.test(low)||/^\d+$/.test(low)) return w;
   if(USERDICT.arWord&&USERDICT.arWord[low]) return USERDICT.arWord[low];
+  if(USERDICT.arLearned&&USERDICT.arLearned[low]) return USERDICT.arLearned[low];
   if(EN_AR[low]) return EN_AR[low];
   const R=revDict(); if(R.one[low]) return R.one[low]; const n=R.nz(low); if(R.norm[n]) return R.norm[n];
   return spellArabic(low);
@@ -1595,6 +1600,79 @@ function setNameMode(m){
   });
 }
 document.querySelectorAll('.nm span').forEach(x=>x.onclick=()=>setNameMode(x.dataset.v));
+
+/* ---------- learn YOUR way of writing Arabic in English letters ----------
+   Arabic songs that are already named in English letters (Franco) show how you spell each word.
+   The program remembers it, and writes the next Arabic names the same way. */
+const EN_WORDS=new Set('the you your me my i im love baby feat ft remix mix edit extended original version live dj mc vs and of in on to for with night dance girl boy heart time life world party house club music song one no yes go oh yeah hey wow bad good all we are is it be like just never back up down out now tonight summer fire gold king queen star dream crazy sweet lady bass drop beat vip intro outro acapella instrumental dub radio cover megamix mashup bootleg rework afro techno deep tech latin reggaeton rnb hiphop rap trap pop rock official video audio lyrics track untitled a an x by so do don dont can cant will let get got make take feel know want need say said this that what who why how when where come came from at as or but not new old big little man woman people real only more most free high low hot cold light lights number shape blinding sheeran weeknd ed'.split(' '));
+const frClean=w=>w.replace(/[ً-ٰٟـ]/g,'');
+const DIGIT_WORD=/[a-z][2-9]|[2-9][a-z]/i;
+function arabicish(name){
+  const ws=(name||'').split(/[^a-z0-9]+/i).filter(w=>w.length>1&&!/^\d+$/.test(w));
+  if(!ws.length||AR.test(name)) return false;
+  const R=revDict(); let strong=0, known=0, eng=0;
+  for(const w of ws){ const l=w.toLowerCase();
+    if(EN_WORDS.has(l)||EN_WORDS.has(l.replace(/\d+$/,''))){ eng++; continue; }
+    if(DIGIT_WORD.test(l)) strong++;
+    else if(R.one[l]||R.norm[R.nz(l)]||(EN_AR[l]&&AR.test(EN_AR[l]))) known++; }
+  return strong>0 || (known>=2 && known>=eng) || (known>=1 && eng===0 && ws.length<=2);
+}
+function learnFromNames(items){
+  USERDICT.learned=USERDICT.learned||{}; USERDICT.arLearned=USERDICT.arLearned||{};
+  let songs=0, words=0, withDigit=0, noDigit=0;
+  const put=(ar,fr)=>{ ar=frClean(ar); if(!ar||!AR.test(ar)||USERDICT.word[ar]) return;
+    if(USERDICT.learned[ar]!==fr){ USERDICT.learned[ar]=fr; words++; } };
+  for(const t of items){
+    const fromFile=splitName(t.file.name);
+    const pairs=[[t.oTitle,fromFile.title],[t.oArtist,fromFile.artist]];
+    let used=false;
+    // 1) the same name written both ways (Arabic in the tag, English letters in the file name, or the opposite)
+    for(const [a,b] of pairs){
+      if(!a||!b) continue;
+      const ar=AR.test(a)&&!AR.test(b)?a:AR.test(b)&&!AR.test(a)?b:null, la=ar===a?b:a;
+      if(!ar) continue;
+      const aw=ar.trim().split(/\s+/), lw=la.trim().split(/\s+/);
+      if(aw.length!==lw.length) continue;
+      aw.forEach((w,i)=>{ if(/[a-z]/i.test(lw[i])){ put(w,lw[i]); USERDICT.arLearned[lw[i].toLowerCase()]=frClean(w); } }); used=true;
+    }
+    // 2) names written only in English letters: learn the spelling of each Arabic word
+    for(const name of new Set([t.oTitle,t.oArtist,fromFile.title,fromFile.artist])){
+      if(!arabicish(name)) continue; used=true;
+      for(const w of name.split(/[^a-z0-9]+/i)){
+        const l=w.toLowerCase(); if(w.length<2||/^\d+$/.test(w)||EN_WORDS.has(l)||EN_WORDS.has(l.replace(/\d+$/,''))) continue;
+        const ar=arabicWord(l); if(!AR.test(ar)) continue;
+        const c=frClean(ar), auto=DICT[c]||(USERDICT.learned[c]?'':francoWord(c));
+        if(/[2-9]/.test(auto)) (DIGIT_WORD.test(l)?withDigit++:noDigit++);
+        put(ar,w);
+      }
+    }
+    if(used) songs++;
+  }
+  // your style: numbers (7abibi, 3omry) or letters only (Habibi, Omry)
+  USERDICT.style=USERDICT.style||{};
+  USERDICT.style.d=(USERDICT.style.d||0)+withDigit; USERDICT.style.n=(USERDICT.style.n||0)+noDigit;
+  if(songs) Store.set('franco',USERDICT);
+  return {songs,words};
+}
+// for words the program never saw: follow your style (letters instead of numbers if that's how you write)
+function styleFix(w){
+  const st=USERDICT.style; if(!st||!(st.n>st.d*1.5&&st.n>=5)) return w;
+  return w.replace(/(^|[aeiou])3(?=[aeiou])/gi,'$1').replace(/3/g,'a').replace(/2(?=[aeiou])/gi,'').replace(/2/g,'a')
+          .replace(/7/g,'h').replace(/5/g,'kh').replace(/8/g,'gh').replace(/6/g,'t').replace(/9/g,'q').replace(/^([a-z])/,(m,c)=>c);
+}
+
+/* ---------- a question with buttons ---------- */
+function askChoice(title,text,choices){
+  return new Promise(res=>{
+    const bg=document.createElement('div'); bg.className='ask-bg';
+    bg.innerHTML=`<div class="ask" role="dialog" aria-modal="true"><h3>${esc(title)}</h3><p>${text}</p><div class="ask-btns"></div></div>`;
+    const box=bg.querySelector('.ask-btns');
+    for(const c of choices){ const b=document.createElement('button'); b.className='btn'+(c.primary?' primary':''); b.innerHTML=c.label;
+      b.onclick=()=>{ bg.remove(); res(c.value); }; box.appendChild(b); }
+    bg.onclick=e=>{ if(e.target===bg){ bg.remove(); res(null); } };
+    document.body.appendChild(bg); box.querySelector('button').focus();
+  });
+}
 $('b-all').onchange=e=>document.querySelectorAll('.b-c').forEach(c=>c.checked=e.target.checked);
 $('b-run').onclick=async()=>{
   const rows=[...document.querySelectorAll('#b-body tr')].filter(r=>r.querySelector('.b-c').checked);
@@ -1602,9 +1680,15 @@ $('b-run').onclick=async()=>{
   busy(true); $('b-run').disabled=true; const prog=$('b-prog'); prog.classList.add('show');
   let out=null, ok=0, bad=0; const used=new Set();
   let outDir=null;
+  let replace=false;
   if(APP&&APP.pickFolder){
-    outDir=await APP.pickFolder('تحفظ الأغاني المتظبطة فين؟');
-    if(!outDir){ busy(false); $('b-run').disabled=false; prog.classList.remove('show'); return; }
+    const how=APP.replaceFile&&rows.some(r=>B.items[+r.dataset.i].file.path)?await askChoice('تحفظ الأغاني إزاي؟',`${rows.length} أغنية جاهزين.`,[
+      {value:'replace',primary:true,label:'بدّل الأصل<small>الأغنية الجديدة تتحط مكان القديمة في نفس الفولدر، والقديمة تروح سلة المحذوفات (Recycle Bin) لو احتجتها.</small>'},
+      {value:'other',label:'احفظهم في مكان تاني<small>الأغاني الأصلية تفضل زي ما هي، وتختار فولدر للنسخ الجديدة.</small>'},
+      {value:null,label:'إلغاء'}]):'other';
+    if(how==='replace') replace=true;
+    else if(how==='other') outDir=await APP.pickFolder('تحفظ الأغاني المتظبطة فين؟');
+    if(!replace&&!outDir){ busy(false); $('b-run').disabled=false; prog.classList.remove('show'); return; }
   } else { try{ if(B.dir) out=await B.dir.getDirectoryHandle(OUT,{create:true}); }catch(e){ msg('b-msg','مقدرتش أعمل الفولدر: '+e.message,false); } }
   const opts={cover:$('b-cover').checked,showTitle:$('b-showtitle').checked};
   for(let k=0;k<rows.length;k++){
@@ -1619,14 +1703,15 @@ $('b-run').onclick=async()=>{
       let name=outName(t), n=2; const base=name.replace(/\.[^.]+$/,'');
       while(used.has(name.toLowerCase())) name=`${base} (${n++})${t.ext}`;
       used.add(name.toLowerCase());
-      if(outDir){ await APP.writeFile(outDir,name,new Uint8Array(await blob.arrayBuffer())); }
+      if(replace&&t.file.path){ const np=await APP.replaceFile(t.file.path,name,new Uint8Array(await blob.arrayBuffer())); t.file.path=np; }
+      else if(outDir){ await APP.writeFile(outDir,name,new Uint8Array(await blob.arrayBuffer())); }
       else if(out){ const fh=await out.getFileHandle(name,{create:true}); const w=await fh.createWritable(); await w.write(blob); await w.close(); }
       else { download(blob,name); await new Promise(r=>setTimeout(r,400)); }
       st.textContent='✓ تمام'; r.className='done'; ok++; logEdit('ظبّط بلاي ليست كاملة',t.file.name,'→ '+name);
     }catch(e){ st.textContent='✗ '+e.message; r.className='fail'; bad++; }
     prog.firstElementChild.style.width=((k+1)/rows.length*100)+'%';
   }
-  msg('b-msg', `خلصت ✓ ${ok} أغنية اتظبطت` + (bad?` · ${bad} فيها مشكلة`:'') + (outDir?` · موجودين في: ${outDir}`:out?` · موجودين في فولدر "${OUT}"`:''), !bad);
+  msg('b-msg', `خلصت ✓ ${ok} أغنية اتظبطت` + (bad?` · ${bad} فيها مشكلة`:'') + (replace?' · اتبدلوا مكان الأصل (القديم في سلة المحذوفات)':outDir?` · موجودين في: ${outDir}`:out?` · موجودين في فولدر "${OUT}"`:''), !bad);
   $('b-run').disabled=false; busy(false);
 };
 

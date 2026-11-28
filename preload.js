@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld('djApp', {
   listAudio: (dir) => ipcRenderer.invoke('list-audio', dir),
   readFile: (p) => ipcRenderer.invoke('read-file', p),
   writeFile: (dir, name, data) => ipcRenderer.invoke('write-file', dir, name, data),
+  replaceFile: (oldPath, newName, data) => ipcRenderer.invoke('replace-file', oldPath, newName, data),
   showInFolder: (p) => ipcRenderer.invoke('show-in-folder', p),
   separateFull: (L, R) => ipcRenderer.invoke('separate-full', L, R),
   openDaw: (id, folder) => ipcRenderer.invoke('open-daw', id, folder),
