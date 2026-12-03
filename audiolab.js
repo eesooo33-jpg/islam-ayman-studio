@@ -1,0 +1,149 @@
+// Islam Ayman Studio — Audio Lab (events.audiolabeg.com) connection. READ ONLY.
+//
+// Everything that talks to the site is in this one file, so if the site changes only this file needs updating.
+// Endpoints found in the site's own app code (Angular app at /app/, December 2026). All are GET requests that only read:
+//   GET /server/api/dj/my-events                    → {status:'success', data:{events:[{crmEventId, name, weddingDate, eventTime,
+//                                                      eventType, location, status, isMainDJ, …}], djId}}
+//   GET /server/api/crm/events/{crmEventId}         → {data:{Name, Event_ID, portalClosure:{state:'open'|'closesSoon'|'closed',
+//                                                      closesAt, weddingAt, manual, unlocked}, …couple contacts…}}
+//   GET /server/api/selections/by-crm-event/{id}    → {event:{ROWID, Name}, selections:[{ceremonyName, songName, artistNames}]}
+//   GET /server/api/pdf/event-selection/{ROWID}     → the Song Selection PDF (what the "Generate Song Selection PDF" button downloads)
+// Nothing here ever sends PUT/POST/DELETE, and the couple's phones/e-mails are dropped right here: they never reach the screen,
+// the store, the history log or any file.
+//
+// Login is done by YOU in the site's own window. No password is asked for or stored by the program: the site's
+// session cookies live only inside the Electron partition "persist:audiolab". They are never logged or copied anywhere.
+const { BrowserWindow, session } = require('electron');
+
+const HOST = 'events.audiolabeg.com';
+const BASE = 'https://' + HOST;
+const PART = 'persist:audiolab';
+// The site's own page loads its styles/scripts from these CDNs, and its login is Zoho's (the site runs on Zoho Catalyst).
+// Anything else is blocked in this window. Navigation (moving the window to another page) is limited to the site and Zoho login.
+const NAV_OK = [HOST, 'accounts.zoho.com', 'accounts.zoho.eu', 'accounts.zoho.in', 'accounts.zoho.com.au', 'accounts.zohocloud.ca'];
+const REQ_OK = ['audiolabeg.com', 'zoho.com', 'zoho.eu', 'zoho.in', 'zohocdn.com', 'zohostatic.com', 'zohopublic.com', 'zwidgets.com',
+  'jsdelivr.net', 'quilljs.com', 'googleapis.com', 'gstatic.com'];
+const hostOf = (u) => { try { return new URL(u).hostname.toLowerCase(); } catch (e) { return ''; } };
+const endsWith = (h, list) => list.some(d => h === d || h.endsWith('.' + d));
+
+let ses = null;
+function getSession() {
+  if (ses) return ses;
+  ses = session.fromPartition(PART);
+  ses.webRequest.onBeforeRequest((d, cb) => {
+    if (/^(devtools|chrome|data|blob):/i.test(d.url)) return cb({});
+    const h = hostOf(d.url);
+    cb({ cancel: !(d.url.startsWith('https://') && endsWith(h, REQ_OK)) });
+  });
+  ses.setPermissionRequestHandler((wc, perm, cb) => cb(false));   // no camera / mic / notifications…
+  return ses;
+}
+
+class ALError extends Error { constructor(code, message) { super(message || code); this.code = code; } }
+const MSG = {
+  offline: 'مفيش إنترنت، أو موقع Audio Lab مش بيرد.',
+  timeout: 'موقع Audio Lab اتأخر في الرد. جرّب تاني كمان شوية.',
+  login: 'لازم تسجّل دخول في Audio Lab (أو الجلسة انتهت). دوس "سجّل دخول تاني".',
+  changed: 'الموقع اتغيّر، لازم تحديث للبرنامج.',
+  http: 'موقع Audio Lab رجّع خطأ.',
+  forbidden: 'حسابك مش مسموحله يشوف الجزء ده في Audio Lab.'
+};
+const fail = (code, extra) => { throw new ALError(code, MSG[code] + (extra ? ' (' + extra + ')' : '')); };
+
+async function get(p, { binary = false, timeout = 25000 } = {}) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), timeout);
+  let r;
+  try {
+    r = await getSession().fetch(BASE + p, { signal: ctl.signal, credentials: 'include', cache: 'no-store',
+      headers: { Accept: binary ? 'application/pdf,*/*' : 'application/json' } });
+  } catch (e) { fail(ctl.signal.aborted ? 'timeout' : 'offline'); }
+  finally { clearTimeout(t); }
+  if (r.status === 401) fail('login');
+  if (r.status === 403) { const tx = await r.text().catch(() => ''); if (/login|auth|session|unauthori/i.test(tx)) fail('login'); fail('forbidden'); }
+  if (!r.ok) fail('http', r.status);
+  if (binary) return Buffer.from(await r.arrayBuffer());
+  const ct = r.headers.get('content-type') || '', tx = await r.text();
+  if (!/json/i.test(ct)) { if (/<html|<!doctype/i.test(tx)) fail('login'); fail('changed'); }
+  try { return JSON.parse(tx); } catch (e) { fail('changed'); }
+}
+
+/* ---------- the login window (you type your own password there) ---------- */
+let loginWin = null;
+function lockDown(w) {
+  const wc = w.webContents;
+  const guard = (e, url) => { if (!endsWith(hostOf(url), NAV_OK) || !/^https:/i.test(url)) e.preventDefault(); };
+  wc.on('will-navigate', guard); wc.on('will-redirect', guard); wc.on('will-frame-navigate', (e) => { if (!/^https:/i.test(e.url) || !endsWith(hostOf(e.url), REQ_OK)) e.preventDefault(); });
+  wc.setWindowOpenHandler(() => ({ action: 'deny' }));
+}
+function openLogin(parent) {
+  if (loginWin) { loginWin.focus(); return Promise.resolve(false); }
+  return new Promise((resolve) => {
+    loginWin = new BrowserWindow({ width: 1100, height: 820, parent: parent || undefined, title: 'Audio Lab — سجّل دخول', autoHideMenuBar: true,
+      backgroundColor: '#ffffff', webPreferences: { session: getSession(), contextIsolation: true, nodeIntegration: false, sandbox: true } });
+    lockDown(loginWin);
+    loginWin.loadURL(BASE + '/app/#/dj/events');
+    let done = false;
+    const iv = setInterval(async () => {
+      try { const j = await get('/server/api/dj/my-events', { timeout: 10000 });
+        if (j && j.status === 'success') { done = true; clearInterval(iv); resolve(true); if (loginWin) loginWin.close(); } } catch (e) {}
+    }, 3000);
+    loginWin.on('closed', () => { clearInterval(iv); loginWin = null; if (!done) resolve(false); });
+  });
+}
+async function logout() { await getSession().clearStorageData(); return true; }
+
+/* ---------- reading ---------- */
+const str = (v) => (v == null ? '' : typeof v === 'object' ? String(v.name || v.Name || v.display_value || '') : String(v)).trim();
+const dateOnly = (v) => { const s = str(v); const m = /^(\d{4}-\d{2}-\d{2})/.exec(s); return m ? m[1] : s; };
+async function status() {
+  try { const j = await get('/server/api/dj/my-events', { timeout: 12000 }); return { connected: j && j.status === 'success' }; }
+  catch (e) { return { connected: false, code: e.code, error: e.message }; }
+}
+async function pool(items, n, fn) { const out = new Array(items.length); let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) { const k = i++; try { out[k] = await fn(items[k]); } catch (e) { out[k] = { error: e.message, code: e.code }; } } }));
+  return out; }
+
+async function selections(crmId) {
+  const j = await get('/server/api/selections/by-crm-event/' + encodeURIComponent(crmId));
+  if (!j || typeof j !== 'object' || !('selections' in j || 'event' in j)) fail('changed');
+  const groups = {};
+  for (const s of Array.isArray(j.selections) ? j.selections : []) {
+    const g = str(s.ceremonyName) || 'Uncategorized';
+    (groups[g] = groups[g] || []).push({ title: str(s.songName), artist: str(s.artistNames).replace(/^—$/, '') });
+  }
+  return { rowId: j.event && j.event.ROWID ? String(j.event.ROWID) : '', groups };
+}
+async function details(crmId) {
+  const j = await get('/server/api/crm/events/' + encodeURIComponent(crmId));
+  let d = j && j.data; if (Array.isArray(d)) d = d[0];
+  if (!d || typeof d !== 'object') fail('changed');
+  const pc = d.portalClosure || null;
+  const evn = (/EVN-?\d+/i.exec([str(d.Name), str(d.Event_ID)].join(' ')) || [''])[0].toUpperCase();
+  return { name: str(d.Name), evn, closure: pc ? { state: str(pc.state), closesAt: str(pc.closesAt), weddingAt: str(pc.weddingAt), manual: !!pc.manual, unlocked: !!pc.unlocked } : null };
+}
+// all my events, plus details and the couple's song choices for the coming ones
+async function events({ withSelections = true } = {}) {
+  const j = await get('/server/api/dj/my-events');
+  if (!j || j.status !== 'success' || !j.data || !Array.isArray(j.data.events)) fail('changed');
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const list = j.data.events.map(e => ({
+    id: str(e.crmEventId || e.id), name: str(e.name), date: dateOnly(e.weddingDate), time: str(e.eventTime), type: str(e.eventType),
+    location: str(e.location), status: str(e.status), role: e.isMainDJ ? 'Main DJ' : 'Assistant DJ'
+  })).filter(e => e.id);
+  const upcoming = list.filter(e => e.date && new Date(e.date + 'T23:59:59') >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 25);
+  const det = await pool(upcoming, 4, e => details(e.id));
+  upcoming.forEach((e, i) => { const d = det[i]; if (d && !d.error) { e.evn = d.evn; e.closure = d.closure; if (!e.name) e.name = d.name; } });
+  if (withSelections) {
+    const sel = await pool(upcoming, 3, e => selections(e.id));
+    upcoming.forEach((e, i) => { const s = sel[i]; if (s && !s.error) e.selections = s; else if (s) e.selError = s.error; });
+  }
+  return { events: list, fetchedAt: Date.now() };
+}
+async function pdf(crmId) {
+  const s = await selections(crmId); if (!s.rowId) fail('changed', 'no ROWID');
+  const buf = await get('/server/api/pdf/event-selection/' + encodeURIComponent(s.rowId), { binary: true, timeout: 90000 });
+  if (buf.slice(0, 4).toString() !== '%PDF') fail('changed', 'not a PDF');
+  return buf;
+}
+
+module.exports = { openLogin, logout, status, events, selections, pdf, MSG };

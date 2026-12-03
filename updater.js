@@ -11,7 +11,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 
-const SHELL = 2;   // raise this whenever main.js / preload.js / separate.js / yt-preload.js / packages change
+const SHELL = 4;   // raise this whenever main.js / preload.js / separate.js / yt-preload.js / packages change
 const BASE = process.env.DJ_UPDATE_BASE || 'https://raw.githubusercontent.com/eesooo33-jpg/islam-ayman-studio/main/';
 const HOT = () => path.join(app.getPath('userData'), 'hot');
 const DL = () => path.join(app.getPath('userData'), 'updates');

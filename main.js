@@ -21,7 +21,7 @@ function migrateOldData() {
   } catch (e) {}
 }
 const LIB = () => path.join(DATA(), 'library');
-const STORES = new Set(['settings', 'franco', 'history', 'sets', 'styles']);
+const STORES = new Set(['settings', 'franco', 'history', 'sets', 'styles', 'weddings']);
 function ensure() { fs.mkdirSync(LIB(), { recursive: true }); }
 function writeAtomic(file, data) { const tmp = file + '.tmp'; fs.writeFileSync(tmp, data); fs.renameSync(tmp, file); }
 function readJson(file, def) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return def; } }
@@ -64,7 +64,8 @@ ipcMain.handle('lib-clear', () => { try { fs.rmSync(LIB(), { recursive: true, fo
 
 /* ---------- files: always ask where to save (Windows "Save as" dialog) ---------- */
 const AUDIO_RE = /\.(mp3|m4a|wav|flac|aac|ogg|aif|aiff)$/i;
-const allowedDirs = new Set();          // folders the user picked in this run (we only write there)
+const allowedDirs = new Set();
+const allowedFiles = new Set();        // single songs from a wedding playlist (read, or replaced only after you confirm)          // folders the user picked in this run (we only write there)
 function lastDir() { const s = readJson(path.join(DATA(), 'paths.json'), {}); return s.lastDir && fs.existsSync(s.lastDir) ? s.lastDir : app.getPath('music'); }
 function rememberDir(d) { try { ensure(); writeAtomic(path.join(DATA(), 'paths.json'), JSON.stringify({ lastDir: d })); } catch (e) {} }
 ipcMain.handle('save-file', async (e, name, data) => {
@@ -94,12 +95,15 @@ ipcMain.handle('list-audio', (e, dir) => {
   })(dir, '');
   return out;
 });
+const inAllowed = (p) => allowedFiles.has(path.resolve(p)) || [...allowedDirs].some(d => path.resolve(p).startsWith(path.resolve(d) + path.sep));
+// the Pioneer / Rekordbox folder on a USB stick is never written to
+const isPioneer = (p) => path.resolve(p).split(/[\\/]+/).some(x => x.toUpperCase() === 'PIONEER');
 ipcMain.handle('read-file', (e, p) => {
-  if (!AUDIO_RE.test(p) || ![...allowedDirs].some(d => path.resolve(p).startsWith(path.resolve(d) + path.sep))) throw new Error('not allowed');
+  if (!AUDIO_RE.test(p) || !inAllowed(p)) throw new Error('not allowed');
   return fs.readFileSync(p);
 });
 ipcMain.handle('write-file', (e, dir, name, data) => {
-  if (!allowedDirs.has(dir)) throw new Error('not allowed');
+  if (!allowedDirs.has(dir) || isPioneer(dir)) throw new Error('not allowed');
   name = path.basename(name).replace(/[\\/:*?"<>|]+/g, ' ');
   let p = path.join(dir, name), n = 2; const ext = path.extname(name), base = name.slice(0, name.length - ext.length);
   while (fs.existsSync(p)) p = path.join(dir, `${base} (${n++})${ext}`);
@@ -108,7 +112,7 @@ ipcMain.handle('write-file', (e, dir, name, data) => {
 // replace an original song with the fixed one: the original goes to the Recycle Bin (it can be restored from there)
 ipcMain.handle('replace-file', async (e, oldPath, newName, data) => {
   const op = path.resolve(String(oldPath || ''));
-  if (!AUDIO_RE.test(op) || ![...allowedDirs].some(d => op.startsWith(path.resolve(d) + path.sep)) || !fs.existsSync(op)) throw new Error('not allowed');
+  if (!AUDIO_RE.test(op) || !inAllowed(op) || isPioneer(op) || !fs.existsSync(op)) throw new Error('not allowed');
   newName = path.basename(String(newName || '')).replace(/[\\/:*?"<>|]+/g, ' ').trim();
   if (!AUDIO_RE.test(newName)) throw new Error('bad name');
   const dir = path.dirname(op);
@@ -120,6 +124,100 @@ ipcMain.handle('replace-file', async (e, oldPath, newName, data) => {
   while (fs.existsSync(p)) p = path.join(dir, `${base} (${n++})${ext}`);
   fs.renameSync(tmp, p); return p;
 });
+/* ---------- أفراحي: the "الشغل اللي جاي" folder (READ ONLY — nothing is ever written there) ---------- */
+const WED_FILE = /^(\d{4}-\d{2}-\d{2}).*\.(xml|pdf|txt)$/i;
+const wedDefault = () => path.join(app.getPath('desktop'), 'الشغل اللي جاي');
+function wedDir() { const s = readJson(path.join(DATA(), 'weddings-dir.json'), {}); return s.dir && fs.existsSync(s.dir) ? s.dir : wedDefault(); }
+ipcMain.handle('wed-dir', () => ({ dir: wedDir(), exists: fs.existsSync(wedDir()), isDefault: wedDir() === wedDefault() }));
+ipcMain.handle('wed-pick', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'اختار فولدر الأفراح', defaultPath: wedDir(), properties: ['openDirectory'] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  ensure(); writeAtomic(path.join(DATA(), 'weddings-dir.json'), JSON.stringify({ dir: r.filePaths[0] })); return r.filePaths[0];
+});
+ipcMain.handle('wed-reset', () => { try { fs.rmSync(path.join(DATA(), 'weddings-dir.json'), { force: true }); } catch (e) {} return wedDir(); });
+ipcMain.handle('wed-list', () => {
+  const dir = wedDir(); if (!fs.existsSync(dir)) return { dir, exists: false, files: [] };
+  const files = [];
+  (function walk(d, depth) {
+    let items = []; try { items = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { return; }
+    for (const it of items) {
+      const p = path.join(d, it.name);
+      if (it.isDirectory()) { if (depth < 1 && !it.name.startsWith('.')) walk(p, depth + 1); continue; }
+      if (WED_FILE.test(it.name)) { try { const st = fs.statSync(p); files.push({ name: it.name, rel: path.relative(dir, p), size: st.size, mtime: st.mtimeMs }); } catch (e) {} }
+    }
+  })(dir, 0);
+  return { dir, exists: true, files };
+});
+// read a wedding XML / report as UTF-8 text — only files inside the weddings folder
+ipcMain.handle('wed-read', (e, rel) => {
+  const dir = path.resolve(wedDir()), p = path.resolve(dir, String(rel || ''));
+  if (!p.startsWith(dir + path.sep) || !/\.(xml|txt)$/i.test(p)) throw new Error('not allowed');
+  const st = fs.statSync(p); if (st.size > 30 * 1024 * 1024) throw new Error('الملف كبير قوي');
+  let t = fs.readFileSync(p, 'utf8'); if (t.charCodeAt(0) === 0xFEFF) t = t.slice(1); return t;
+});
+ipcMain.handle('wed-open-dir', (e, rel) => {
+  const dir = path.resolve(wedDir());
+  if (!rel) return fs.existsSync(dir) ? shell.openPath(dir) : null;
+  const p = path.resolve(dir, String(rel)); if (p.startsWith(dir + path.sep) && fs.existsSync(p)) shell.openPath(p);
+});
+// do the songs in the XML exist on this computer? The USB stick may have another drive letter today (F: → E:)
+function cleanSongPath(p) {
+  p = String(p || ''); if (!p || p.length > 1000 || p.includes('\0')) return null;
+  const n = path.normalize(p); if (!path.isAbsolute(n) || !AUDIO_RE.test(n) || n.split(/[\\/]+/).includes('..')) return null;
+  return n;
+}
+ipcMain.handle('wed-check', (e, list) => {
+  const drives = {}, win32 = process.platform === 'win32';
+  const letters = win32 ? 'CDEFGHIJKLMNOPQRSTUVWXYZ'.split('').filter(l => { try { return fs.existsSync(l + ':\\'); } catch (er) { return false; } }) : [];
+  return (Array.isArray(list) ? list.slice(0, 5000) : []).map(raw => {
+    const p = cleanSongPath(raw); if (!p) return { ok: false, bad: true };
+    if (fs.existsSync(p)) return { ok: true, path: p };
+    const m = win32 && /^([A-Za-z]):[\\/]/.exec(p);
+    if (m) {
+      const L = m[1].toUpperCase(); if (!(L in drives)) drives[L] = letters.includes(L);
+      for (const o of letters) { if (o === L) continue; const q = o + p.slice(1); if (fs.existsSync(q)) return { ok: true, path: q, moved: o }; }
+      return { ok: false, drive: L, driveMissing: !drives[L] };
+    }
+    const root = p.split(path.sep).slice(0, process.platform === 'darwin' ? 3 : 2).join(path.sep) || path.sep;
+    return { ok: false, driveMissing: !fs.existsSync(root) };
+  });
+});
+// let the tools open these songs (they must exist and be audio)
+ipcMain.handle('wed-allow', (e, list) => (Array.isArray(list) ? list : []).filter(raw => {
+  const p = cleanSongPath(raw); if (!p || !fs.existsSync(p)) return false; allowedFiles.add(path.resolve(p)); return true;
+}).map(p => { const st = fs.statSync(p); return { path: p, rel: path.basename(p), name: path.basename(p), size: st.size, mtime: st.mtimeMs }; }));
+// new songs in Downloads (only listed, never moved or changed)
+ipcMain.handle('wed-downloads', () => {
+  const d = app.getPath('downloads'), out = [], since = Date.now() - 120 * 86400000;
+  (function walk(x, depth) {
+    let items = []; try { items = fs.readdirSync(x, { withFileTypes: true }); } catch (er) { return; }
+    for (const it of items) {
+      const p = path.join(x, it.name);
+      if (it.isDirectory()) { if (depth < 1 && !it.name.startsWith('.')) walk(p, depth + 1); continue; }
+      if (AUDIO_RE.test(it.name)) { try { const st = fs.statSync(p); if (st.mtimeMs > since) out.push({ name: it.name, path: p, mtime: st.mtimeMs }); } catch (er) {} }
+    }
+  })(d, 0);
+  return out.sort((a, b) => b.mtime - a.mtime).slice(0, 500);
+});
+
+/* ---------- Audio Lab (events.audiolabeg.com): read only, see audiolab.js ---------- */
+const audiolab = require('./audiolab.js');
+const alWrap = (fn) => async (...a) => { try { return { ok: true, data: await fn(...a) }; } catch (e) { return { ok: false, code: e.code || 'error', error: e.message }; } };
+ipcMain.handle('al-status', () => audiolab.status());
+ipcMain.handle('al-login', () => audiolab.openLogin(win));
+ipcMain.handle('al-logout', () => audiolab.logout());
+ipcMain.handle('al-events', alWrap(() => audiolab.events()));
+ipcMain.handle('al-selections', alWrap((e, id) => audiolab.selections(String(id || ''))));
+// the selections PDF is saved in the weddings folder as YYYY-MM-DD.pdf (the only file the program ever writes there; asks before replacing)
+ipcMain.handle('al-pdf', alWrap(async (e, id, date, overwrite) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) throw new Error('bad date');
+  const dir = wedDir(), file = path.join(dir, date + '.pdf');
+  if (fs.existsSync(file) && !overwrite) return { exists: true, file };
+  const buf = await audiolab.pdf(String(id || ''));
+  fs.mkdirSync(dir, { recursive: true }); const tmp = file + '.tmp'; fs.writeFileSync(tmp, buf); fs.renameSync(tmp, file);
+  return { saved: true, file };
+}));
+
 ipcMain.handle('show-in-folder', (e, p) => { if (typeof p === 'string' && fs.existsSync(p)) shell.showItemInFolder(p); });
 
 /* ---------- song recognition (ACRCloud / AudD), called from the app itself, not a web page ---------- */

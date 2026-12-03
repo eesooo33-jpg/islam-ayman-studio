@@ -5,7 +5,7 @@ SetCompressor /SOLID lzma
 !include "FileFunc.nsh"
 !define APPNAME "Islam Ayman Studio"
 !define EXE "Islam Ayman Studio.exe"
-!define VER "1.16.0"
+!define VER "1.18.0"
 !define UKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\db33b85e-9994-5692-b4c1-4653137e21a0"
 Name "${APPNAME}"
 OutFile "Islam-Ayman-Studio-Setup-${VER}.exe"
