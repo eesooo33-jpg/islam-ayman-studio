@@ -18,11 +18,14 @@ const { BrowserWindow, session } = require('electron');
 const HOST = 'events.audiolabeg.com';
 const BASE = 'https://' + HOST;
 const PART = 'persist:audiolab';
-// The site's own page loads its styles/scripts from these CDNs, and its login is Zoho's (the site runs on Zoho Catalyst).
-// Anything else is blocked in this window. Navigation (moving the window to another page) is limited to the site and Zoho login.
-const NAV_OK = [HOST, 'accounts.zoho.com', 'accounts.zoho.eu', 'accounts.zoho.in', 'accounts.zoho.com.au', 'accounts.zohocloud.ca'];
-const REQ_OK = ['audiolabeg.com', 'zoho.com', 'zoho.eu', 'zoho.in', 'zohocdn.com', 'zohostatic.com', 'zohopublic.com', 'zwidgets.com',
-  'jsdelivr.net', 'quilljs.com', 'googleapis.com', 'gstatic.com'];
+// Safety rules for the Audio Lab window:
+//  • the window itself can only ever show the site or Zoho's login page (NAV_OK); links elsewhere and pop-ups are refused;
+//  • the files that page needs (its scripts, styles, fonts — the login box alone uses several Zoho file servers that change over time)
+//    are allowed over https; trackers are blocked (TRACKERS). Nothing is ever sent from the program to any site except the GET reads below.
+// The login box is Zoho Catalyst's "embedded login" (auth_domain accounts.zohoportal.com in /__catalyst/sdk/init.js),
+// shown through events.audiolabeg.com/accounts/p/…/signin with its files from iamstatic.zstaticcontents.com.
+const NAV_OK = [HOST, 'accounts.zohoportal.com', 'accounts.zohoportal.eu', 'accounts.zohoportal.in', 'accounts.zoho.com', 'accounts.zoho.eu', 'accounts.zoho.in', 'accounts.zoho.com.au', 'accounts.zohocloud.ca'];
+const TRACKERS = ['pagesense.io', 'apptics.zoho.com', 'google-analytics.com', 'googletagmanager.com', 'doubleclick.net', 'facebook.net'];
 const hostOf = (u) => { try { return new URL(u).hostname.toLowerCase(); } catch (e) { return ''; } };
 const endsWith = (h, list) => list.some(d => h === d || h.endsWith('.' + d));
 
@@ -33,7 +36,8 @@ function getSession() {
   ses.webRequest.onBeforeRequest((d, cb) => {
     if (/^(devtools|chrome|data|blob):/i.test(d.url)) return cb({});
     const h = hostOf(d.url);
-    cb({ cancel: !(d.url.startsWith('https://') && endsWith(h, REQ_OK)) });
+    const main = d.resourceType === 'mainFrame';
+    cb({ cancel: !d.url.startsWith('https://') || endsWith(h, TRACKERS) || (main && !endsWith(h, NAV_OK)) });
   });
   ses.setPermissionRequestHandler((wc, perm, cb) => cb(false));   // no camera / mic / notifications…
   return ses;
@@ -72,7 +76,7 @@ let loginWin = null;
 function lockDown(w) {
   const wc = w.webContents;
   const guard = (e, url) => { if (!endsWith(hostOf(url), NAV_OK) || !/^https:/i.test(url)) e.preventDefault(); };
-  wc.on('will-navigate', guard); wc.on('will-redirect', guard); wc.on('will-frame-navigate', (e) => { if (!/^https:/i.test(e.url) || !endsWith(hostOf(e.url), REQ_OK)) e.preventDefault(); });
+  wc.on('will-navigate', guard); wc.on('will-redirect', guard); wc.on('will-frame-navigate', (e) => { if (!/^https:/i.test(e.url) || (e.isMainFrame && !endsWith(hostOf(e.url), NAV_OK))) e.preventDefault(); });
   wc.setWindowOpenHandler(() => ({ action: 'deny' }));
 }
 function openLogin(parent) {

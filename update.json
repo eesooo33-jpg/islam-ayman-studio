@@ -1,7 +1,7 @@
 {
- "version": "1.18.0",
- "shell": 4,
- "notes": "جديد: صفحة \"أفراحي\" بتقرا فولدر الشغل اللي جاي (الـ XML والتقرير والـ PDF) وتفحص الفلاشة، ومربوطة بـ Audio Lab: الأحداث، ميعاد قفل البورتال، اختيارات العرسان، وتنزيل الـ PDF",
+ "version": "1.18.1",
+ "shell": 5,
+ "notes": "إصلاح: تسجيل الدخول في Audio Lab بقى شغال (الإيميل بيظهر وزرار Next موجود)",
  "app": {
   "files": {
    "fp.js": "6e9830e633eb606279d6a53df68bc49acaac2c0f71f7e34ad0cf564ff0d8f762",
@@ -26,7 +26,7 @@
    "Windows-Setup/setup00.part",
    "Windows-Setup/setup01.part"
   ],
-  "size": 191418095,
-  "sha256": "1769b5c97b177c9f8531a2b40b08198fc92f7bc4aa0b97685ddee9882fa771a9"
+  "size": 191375358,
+  "sha256": "d4df5d63749b530f205843c54ec935ee12f427db751d39a9ffd03acf26ea89d8"
  }
 }
