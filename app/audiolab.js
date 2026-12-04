@@ -98,7 +98,17 @@ async function logout() { await getSession().clearStorageData(); return true; }
 
 /* ---------- reading ---------- */
 const str = (v) => (v == null ? '' : typeof v === 'object' ? String(v.name || v.Name || v.display_value || '') : String(v)).trim();
-const dateOnly = (v) => { const s = str(v); const m = /^(\d{4}-\d{2}-\d{2})/.exec(s); return m ? m[1] : s; };
+// the event date as YYYY-MM-DD in YOUR time (accepts 2026-12-05, 2026-12-05T18:00:00Z, 5/12/2026, "Dec 5, 2026"…); '' if none
+const pad = (n) => String(n).padStart(2, '0');
+const ymd = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+function dateOnly(v) {
+  const s = str(v); if (!s) return '';
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s); if (m) return m[1] + '-' + pad(m[2]) + '-' + pad(m[3]);
+  m = /^(\d{4})-(\d{2})-(\d{2})[T ]/.exec(s);
+  if (m) { if (/(Z|[+-]\d{2}:?\d{2})$/i.test(s)) { const d = new Date(s); if (!isNaN(d)) return ymd(d); } return m[1] + '-' + m[2] + '-' + m[3]; }
+  m = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/.exec(s); if (m) return m[3] + '-' + pad(m[2]) + '-' + pad(m[1]);   // day/month/year (Egypt)
+  const d = new Date(s); return isNaN(d) ? '' : ymd(d);
+}
 async function status() {
   try { const j = await get('/server/api/dj/my-events', { timeout: 12000 }); return { connected: j && j.status === 'success' }; }
   catch (e) { return { connected: false, code: e.code, error: e.message }; }
@@ -123,22 +133,23 @@ async function details(crmId) {
   if (!d || typeof d !== 'object') fail('changed');
   const pc = d.portalClosure || null;
   const evn = (/EVN-?\d+/i.exec([str(d.Name), str(d.Event_ID)].join(' ')) || [''])[0].toUpperCase();
-  return { name: str(d.Name), evn, closure: pc ? { state: str(pc.state), closesAt: str(pc.closesAt), weddingAt: str(pc.weddingAt), manual: !!pc.manual, unlocked: !!pc.unlocked } : null };
+  return { name: str(d.Name), evn, date: dateOnly(d.Date_Time_1 || d.Wedding_Date || d.Event_Date || (pc && pc.weddingAt)), closure: pc ? { state: str(pc.state), closesAt: str(pc.closesAt), weddingAt: str(pc.weddingAt), manual: !!pc.manual, unlocked: !!pc.unlocked } : null };
 }
 // all my events, plus details and the couple's song choices for the coming ones
 async function events({ withSelections = true } = {}) {
   const j = await get('/server/api/dj/my-events');
   if (!j || j.status !== 'success' || !j.data || !Array.isArray(j.data.events)) fail('changed');
-  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const today = ymd(new Date());
   const list = j.data.events.map(e => ({
     id: str(e.crmEventId || e.id), name: str(e.name), date: dateOnly(e.weddingDate), time: str(e.eventTime), type: str(e.eventType),
-    location: str(e.location), status: str(e.status), role: e.isMainDJ ? 'Main DJ' : 'Assistant DJ'
+    location: str(e.location), status: str(e.status), role: e.isMainDJ ? 'Main DJ' : 'Assistant DJ', rawDate: str(e.weddingDate)
   })).filter(e => e.id);
-  const upcoming = list.filter(e => e.date && new Date(e.date + 'T23:59:59') >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 25);
-  const det = await pool(upcoming, 4, e => details(e.id));
-  upcoming.forEach((e, i) => { const d = det[i]; if (d && !d.error) { e.evn = d.evn; e.closure = d.closure; if (!e.name) e.name = d.name; } });
+  // EVERY coming event (and any event with no date yet) gets its details and the couple's choices — even if they chose nothing
+  const upcoming = list.filter(e => !e.date || e.date >= today).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999')).slice(0, 150);
+  const det = await pool(upcoming, 5, e => details(e.id));
+  upcoming.forEach((e, i) => { const d = det[i]; if (d && !d.error) { e.evn = d.evn; e.closure = d.closure; if (!e.name) e.name = d.name; if (!e.date && d.date) e.date = d.date; } else if (d) e.detError = d.error; });
   if (withSelections) {
-    const sel = await pool(upcoming, 3, e => selections(e.id));
+    const sel = await pool(upcoming, 4, e => selections(e.id));
     upcoming.forEach((e, i) => { const s = sel[i]; if (s && !s.error) e.selections = s; else if (s) e.selError = s.error; });
   }
   return { events: list, fetchedAt: Date.now() };

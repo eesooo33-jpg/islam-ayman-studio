@@ -201,7 +201,8 @@ ipcMain.handle('wed-downloads', () => {
 });
 
 /* ---------- Audio Lab (events.audiolabeg.com): read only, see audiolab.js ---------- */
-const audiolab = require('./audiolab.js');
+// audiolab.js lives in the app folder so a fix for a site change can come as a small quick update (checked by SHA-256 like the rest)
+const audiolab = (() => { try { return require(path.join(updater.appDir(), 'audiolab.js')); } catch (e) { return require('./app/audiolab.js'); } })();
 const alWrap = (fn) => async (...a) => { try { return { ok: true, data: await fn(...a) }; } catch (e) { return { ok: false, code: e.code || 'error', error: e.message }; } };
 ipcMain.handle('al-status', () => audiolab.status());
 ipcMain.handle('al-login', () => audiolab.openLogin(win));

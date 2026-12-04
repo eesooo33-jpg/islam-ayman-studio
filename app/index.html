@@ -155,6 +155,8 @@ canvas.wave{display:block;width:100%;background:#0d0b0f;border:1px solid var(--l
 .w-sug{grid-column:1/-1;font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:center;flex-wrap:wrap}.w-sug .btn{padding:4px 10px;font-size:12px}
 .w-mh{margin:16px 0 8px;font-size:15px}
 .btn.danger{border-color:#c0392b;background:linear-gradient(180deg,#a3203f,#5e0f22)}
+.u-tag{font-size:11px;font-weight:800;border-radius:99px;padding:1px 8px;margin-inline-start:4px}.u-tag.now{background:#a3203f;color:#fff}.u-tag.tom{background:#e8b04a;color:#1b1b1f}
+.u-rep-box{padding:8px 4px 12px}.u-todo{display:grid;gap:4px;font-size:14px}.u-todo .bad{color:#ff8fa3}.u-todo .warn{color:#f5d9a0}
 .al-box{border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:8px;background:linear-gradient(160deg,#18131b,#120e14)}
 .al-state{font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;border:1px solid var(--line)}
 .al-state.on{color:#3fd17a;border-color:#2a6e47;background:rgba(63,209,122,.08)}.al-state.off{color:var(--muted)}
@@ -951,7 +953,13 @@ footer{text-align:center;color:#5d535a;font-size:12px;letter-spacing:3px;padding
           <div class="tbl-wrap hidden" id="al-tbl" style="margin-top:10px"><table><thead><tr><th>التاريخ</th><th>الحدث</th><th>المكان</th><th>النوع</th><th>الـ DJ</th><th>الحالة</th><th>البورتال</th><th></th></tr></thead><tbody id="al-body"></tbody></table></div>
           <div class="note" style="margin-top:8px">البرنامج بيقرا بس من Audio Lab: عمره ما بيغيّر حاجة على الموقع. وتسجيل الدخول بتعمله إنت بنفسك في نافذة الموقع، والبرنامج مش بيشوف ولا بيحفظ الباسوورد. وأرقام وإيميلات العرسان مش بتتعرض ولا بتتحفظ.</div>
         </div>
-        <h3 style="margin:22px 0 8px">ملفات الأفراح على الجهاز</h3>
+        <div class="row" style="justify-content:space-between;align-items:center;margin-top:18px">
+          <h3 style="margin:0">كل الأفراح والإيفنتات</h3>
+          <div class="row" style="margin:0"><label class="chk" style="margin:0"><input type="checkbox" id="u-past"> اعرض القديم كمان</label><button class="btn primary" id="u-export">احفظ تقرير بكل الأفراح</button></div>
+        </div>
+        <div class="msg" id="u-msg"></div>
+        <div class="tbl-wrap hidden" id="u-tbl" style="margin-top:10px"><table><thead><tr><th>التاريخ</th><th>الفرح</th><th>المكان</th><th>البورتال</th><th>الموجود</th><th></th></tr></thead><tbody id="u-body"></tbody></table></div>
+        <h3 style="margin:22px 0 8px">الملفات اللي على الجهاز</h3>
         <div class="row"><button class="btn primary" id="w-open">افتح الفولدر</button><button class="btn" id="w-change">غيّر الفولدر</button><button class="btn" id="w-refresh">حدّث</button></div>
         <div class="w-dir" id="w-dir"></div>
         <div class="msg" id="w-msg"></div>
@@ -3578,14 +3586,15 @@ async function wLoad(){
   alInit();
   if(!APP||!APP.wed){ msg('w-msg','الصفحة دي شغالة في برنامج الويندوز بس.',false); return; }
   $('w-msg').className='msg';
-  let r; try{ r=await APP.wed.list(); }catch(er){ msg('w-msg','مقدرتش أقرا الفولدر: '+er.message,false); return; }
+  let r; try{ r=await APP.wed.list(); }catch(er){ WD.list=[]; uRender(); msg('w-msg','مقدرتش أقرا الفولدر: '+er.message,false); return; }
   $('w-dir').textContent=r.dir;
   const tb=$('w-body'); tb.innerHTML='';
-  if(!r.exists){ msg('w-msg','مش لاقي فولدر "الشغل اللي جاي" على سطح المكتب. لو الفولدر في مكان تاني دوس "غيّر الفولدر".',false); $('w-tbl').classList.add('hidden'); return; }
+  if(!r.exists){ WD.list=[]; uRender(); msg('w-msg','مش لاقي فولدر "الشغل اللي جاي" على سطح المكتب. لو الفولدر في مكان تاني دوس "غيّر الفولدر".',false); $('w-tbl').classList.add('hidden'); return; }
   WD.list=groupWed(r.files);
+  uRender();
   $('w-tbl').classList.toggle('hidden',!WD.list.length);
   if(!WD.list.length){ msg('w-msg','الفولدر فاضي: مفيش ملفات أفراح (XML أو PDF أو تقرير) أساميها بتبدأ بالتاريخ.',false); return; }
-  const today=new Date().toISOString().slice(0,10);
+  const today=todayLocal();
   for(const e of WD.list){
     const tr=document.createElement('tr'); if(e.date<today) tr.style.opacity='.6';
     tr.innerHTML=`<td><b class="latin">${esc(e.date)}</b><div style="color:var(--muted);font-size:12px">${esc(fmtDate(e.date))}</div></td><td class="w-n">…</td><td class="w-c">…</td>
@@ -3744,11 +3753,11 @@ async function alInit(){
 const alKey=s=>s.title+' — '+s.artist;
 // what changed since last time (new / removed events, filled ceremonies, songs added or removed)
 function alDiff(prev,now){
-  const out=[], today=new Date().toISOString().slice(0,10);
+  const out=[], today=todayLocal();
   const P=prev.ev||{}, N={};
-  for(const e of now.events) if(e.date>=today) N[e.id]=e;
+  for(const e of now.events) if(!e.date||e.date>=today) N[e.id]=e;
   for(const id in N) if(!P[id]) out.push(`🆕 حدث جديد: <b class="latin">${esc(N[id].name)}</b> (${esc(N[id].date)})`);
-  for(const id in P) if(!N[id]&&P[id].date>=today) out.push(`🗑 اتشال: <span class="latin">${esc(P[id].name)}</span> (${esc(P[id].date)})`);
+  for(const id in P) if(!N[id]&&(!P[id].date||P[id].date>=today)) out.push(`🗑 اتشال: <span class="latin">${esc(P[id].name)}</span> (${esc(P[id].date)})`);
   for(const id in N){ const a=P[id]&&P[id].sel, b=N[id].selections&&N[id].selections.groups; if(!a||!b) continue;
     for(const g of new Set([...Object.keys(a),...Object.keys(b)])){
       const was=a[g]||[], is=(b[g]||[]).map(alKey);
@@ -3759,8 +3768,8 @@ function alDiff(prev,now){
     } }
   return out;
 }
-function alSnap(d){ const ev={}, today=new Date().toISOString().slice(0,10);
-  for(const e of d.events) if(e.date>=today){ ev[e.id]={name:e.name,date:e.date};
+function alSnap(d){ const ev={}, today=todayLocal();
+  for(const e of d.events) if(!e.date||e.date>=today){ ev[e.id]={name:e.name,date:e.date};
     if(e.selections) ev[e.id].sel=Object.fromEntries(Object.entries(e.selections.groups).map(([g,l])=>[g,l.map(alKey)])); }
   return {at:d.fetchedAt,ev}; }
 async function alRefresh(){
@@ -3803,13 +3812,13 @@ function alCeremonies(e,xmlX){
 async function alRender(){
   const store=await wStore(), ch=store.__alChanges, box=$('al-changes');
   box.innerHTML=ch?(ch.list.length?`<div class="al-chg"><b>اتغيّر من آخر مرة:</b><br>${ch.list.slice(0,40).join('<br>')}</div>`:'<div class="note" style="margin-top:8px">مفيش تغيير من آخر مرة.</div>'):'';
-  const d=AL.data; if(!d){ $('al-tbl').classList.add('hidden'); return; }
+  uRender();
+  const d=AL.data; $('al-tbl').classList.add('hidden'); if(!d) return;
   $('al-when').textContent='آخر تحديث: '+new Date(d.fetchedAt).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
-  const today=new Date().toISOString().slice(0,10);
-  const up=d.events.filter(e=>e.date>=today).sort((a,b)=>a.date.localeCompare(b.date));
+  return;
+  const today=todayLocal();
+  const up=d.events.filter(e=>!e.date||e.date>=today).sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999'));
   const tb=$('al-body'); tb.innerHTML='';
-  $('al-tbl').classList.toggle('hidden',!up.length);
-  if(!up.length){ msg('al-msg','مفيش أحداث جاية في Audio Lab.',true); return; }
   for(const e of up){
     const w=wedByDate(e.date);
     const tr=document.createElement('tr');
@@ -3849,6 +3858,122 @@ $('al-refresh').onclick=()=>alRefresh();
 $('al-out').onclick=async()=>{ const y=await askChoice('اقطع الربط؟','البرنامج هينسى جلسة Audio Lab، وهتحتاج تسجّل دخول تاني بعد كده.',[{value:true,label:'أيوه، اقطع الربط'},{value:false,primary:true,label:'لأ'}]);
   if(!y) return; await APP.audiolab.logout(); SETTINGS.alLinked=false; saveSettings(); AL.data=null; alState(false); alRender(); msg('al-msg','اتقطع الربط.',true); };
 setInterval(()=>{ if(curView==='wed'&&AL.data&&!$('w-all').classList.contains('hidden')) alRender(); },60000);   // the "hours left" counters
+
+/* ================= كل الأفراح: one list of EVERY event (Audio Lab + the files on this computer), each with a full report ================= */
+const todayLocal=()=>{ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+const dayTag=d=>{ if(!d) return ''; const t=todayLocal(), tm=new Date(); tm.setDate(tm.getDate()+1);
+  const tom=tm.getFullYear()+'-'+String(tm.getMonth()+1).padStart(2,'0')+'-'+String(tm.getDate()).padStart(2,'0');
+  return d===t?'<span class="u-tag now">النهارده</span>':d===tom?'<span class="u-tag tom">بكرة</span>':''; };
+function allWeddings(){
+  const t=todayLocal(), past=$('u-past')&&$('u-past').checked, out=[];
+  for(const e of (AL.data?AL.data.events:[])) if(past||!e.date||e.date>=t) out.push({date:e.date,al:e,local:null});
+  for(const g of WD.list){ if(!past&&g.date<t) continue; const m=out.find(it=>it.date===g.date&&!it.local); if(m) m.local=g; else out.push({date:g.date,al:null,local:g}); }
+  return out.sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999'));
+}
+// everything known about one event, for the screen and for the saved report
+async function wedReportData(it){
+  const e=it.al, g=it.local, r={it,lines:[],todo:[],x:null,rep:null};
+  if(g&&g.xml){ r.x=await wXml(g); }
+  if(g&&g.report){ try{ r.rep=parseReport(await APP.wed.read(g.report.rel)); }catch(er){ r.rep={error:er.message}; } }
+  const total=e&&e.selections?Object.values(e.selections.groups).reduce((a,l)=>a+l.length,0):null;
+  const emptyC=e&&e.selections?CEREMONIES.filter(c=>!(e.selections.groups[c]||[]).length):[];
+  // Audio Lab
+  if(!e) r.todo.push(['warn',AL.connected?'مش لاقي الفرح ده في Audio Lab.':'Audio Lab مش متربوط، فمعلومات الموقع مش ظاهرة. اربطه من فوق.']);
+  else{
+    if(e.selError) r.todo.push(['bad','مقدرتش أجيب الاختيارات من Audio Lab: '+e.selError]);
+    else if(total===0) r.todo.push(['warn','العرسان لسه ما اختاروش ولا أغنية (كل الفقرات فاضية).']);
+    else if(total!=null) r.todo.push(['ok',`العرسان اختاروا ${total} أغنية`+(emptyC.length?` · ${emptyC.length} فقرة لسه فاضية`:' في كل الفقرات')]);
+    const c=e.closure;
+    if(c&&c.state==='closed') r.todo.push(['ok','البورتال مقفول: الاختيارات نهائية.']);
+    else if(c&&c.closesAt){ const h=Math.ceil((new Date(c.closesAt)-Date.now())/3600000); if(h>0) r.todo.push([h<=48?'warn':'ok',`البورتال مفتوح، باقي ${h} ساعة على القفل: العرسان ممكن لسه يغيّروا.`]); }
+  }
+  // files
+  if(!g||!g.xml) r.todo.push(['warn','مفيش ملف XML للفرح ده في فولدر "الشغل اللي جاي".']);
+  else if(r.x.error) r.todo.push(['bad','ملف الـ XML فيه مشكلة: '+r.x.error]);
+  else r.todo.push(['ok',`ملف XML: ${r.x.sets.length} فقرة · ${r.x.count} أغنية`]);
+  if(!g||!g.pdf) r.todo.push(['warn','مفيش PDF للاختيارات'+(e?' (تقدر تنزّله من Audio Lab بالزرار).':'.')]); else r.todo.push(['ok','ملف الـ PDF موجود.']);
+  if(!g||!g.report) r.todo.push(['warn','مفيش تقرير (_report.txt) للفرح ده.']);
+  else if(r.rep.error) r.todo.push(['bad','التقرير فيه مشكلة: '+r.rep.error]);
+  else{ const d=r.rep.D.length, u=r.rep.C.length; r.todo.push([d?'bad':'ok',`التقرير: ${r.rep.A.length} بكيو · ${r.rep.B.length} من غير كيو · ${u} مش متأكد · ${d} مش لاقيها`]); }
+  return r;
+}
+const U_ICON={ok:'✅',warn:'⚠️',bad:'❌'};
+function wedInfoHtml(it){
+  const e=it.al, x=it.local&&it.local.xml&&WD.cache[it.local.xml.rel+'|'+it.local.xml.mtime];
+  const name=e?e.name:(x&&!x.error?x.name:'(من غير اسم)');
+  return {name,html:[ ['التاريخ',it.date?`${it.date} · ${fmtDate(it.date)}${e&&e.time?' · '+e.time:''}`:'لسه مفيش تاريخ'],
+    ['المكان',e&&e.location], ['النوع',e&&e.type], ['الـ DJ',e&&e.role], ['الحالة',e&&e.status], ['EVN',e&&e.evn] ]
+    .filter(([k,v])=>v).map(([k,v])=>`<span class="chip">${k} <b class="latin">${esc(v)}</b></span>`).join(' ')};
+}
+async function uReportHtml(it){
+  const r=await wedReportData(it), e=it.al;
+  let h=`<div class="chips" style="margin-bottom:10px">${wedInfoHtml(it).html}</div>`;
+  if(e) h+=`<div style="margin-bottom:8px">البورتال: ${alPortal(e)}</div>`;
+  h+='<div class="u-todo">'+r.todo.map(([k,t])=>`<div class="${k}">${U_ICON[k]} ${esc(t)}</div>`).join('')+'</div>';
+  if(e) h+='<h4 style="margin:14px 0 6px">اختيارات العرسان لكل فقرة</h4>'+alCeremonies(e,r.x&&!r.x.error?r.x:null);
+  if(r.rep&&!r.rep.error&&(r.rep.D.length||r.rep.C.length)) h+='<h4 style="margin:14px 0 6px">الناقص من التقرير</h4><ol class="latin">'+[...r.rep.D.map(i=>['مش لاقيها',i]),...r.rep.C.map(i=>['مش متأكد',i])].map(([k,i])=>`<li>${esc(i.text)} <small style="color:var(--muted)">${i.set?'['+esc(i.set)+'] ':''}— ${k}</small></li>`).join('')+'</ol>';
+  return h;
+}
+const U={open:{}};
+function uRender(){
+  const tb=$('u-body'); if(!tb) return;
+  const list=allWeddings(); tb.innerHTML='';
+  $('u-tbl').classList.toggle('hidden',!list.length);
+  $('u-msg').className='msg';
+  if(!list.length){ msg('u-msg',AL.connected?'مفيش أفراح جاية، لا في Audio Lab ولا في الفولدر.':'مفيش أفراح ظاهرة. اربط Audio Lab من فوق عشان كل أفراحك تظهر، حتى اللي مفيهاش ملفات.',false); return; }
+  if(!AL.connected) msg('u-msg','Audio Lab مش متربوط، فظاهر بس الأفراح اللي ليها ملفات في الفولدر. اربطه عشان كل الأفراح تظهر.',false);
+  list.forEach((it,i)=>{
+    const e=it.al, g=it.local, key=(e?e.id:'')+'|'+it.date;
+    const x=g&&g.xml&&WD.cache[g.xml.rel+'|'+g.xml.mtime];
+    const name=e?e.name:(x?(x.error?'(ملف الـ XML فيه مشكلة)':x.name):(g&&g.xml?'…':'(فرح من غير اسم)'));
+    const total=e&&e.selections?Object.values(e.selections.groups).reduce((a,l)=>a+l.length,0):null;
+    const chip=(on,t)=>`<span class="chip" style="${on?'':'opacity:.35;text-decoration:line-through'}">${t}</span>`;
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td><b class="latin">${esc(it.date||'—')}</b> ${dayTag(it.date)}<div style="color:var(--muted);font-size:12px">${it.date?esc(fmtDate(it.date)):'لسه مفيش تاريخ'}</div></td>
+      <td><b class="latin">${esc(name)}</b><div class="latin" style="color:var(--muted);font-size:12px">${esc([e&&e.evn,e&&e.type,e&&e.role].filter(Boolean).join(' · '))}</div></td>
+      <td class="latin">${esc(e?e.location:'')}</td><td>${e?alPortal(e):'<span style="color:var(--muted);font-size:12px">—</span>'}</td>
+      <td style="white-space:nowrap">${e?chip(true,'اختيارات '+(total==null?'؟':total)):chip(false,'Audio Lab')} ${chip(g&&g.xml,'XML')} ${chip(g&&g.pdf,'PDF')} ${chip(g&&g.report,'تقرير')}</td>
+      <td style="white-space:nowrap"><button class="btn primary u-rep" style="padding:6px 10px;font-size:13px">التقرير</button>${g&&g.xml?' <button class="btn u-open" style="padding:6px 10px;font-size:13px">افتح</button>':''}${e?' <button class="btn u-pdf" style="padding:6px 10px;font-size:13px">نزّل الـ PDF</button>':''}</td>`;
+    const tr2=document.createElement('tr'); tr2.className=U.open[key]?'':'hidden'; tr2.innerHTML='<td colspan="6"><div class="u-rep-box">…</div></td>';
+    const fill=async()=>{ tr2.querySelector('.u-rep-box').innerHTML=await uReportHtml(it); };
+    if(U.open[key]) fill();
+    tr.querySelector('.u-rep').onclick=()=>{ U.open[key]=!U.open[key]; tr2.classList.toggle('hidden',!U.open[key]); if(U.open[key]) fill(); };
+    if(g&&g.xml) tr.querySelector('.u-open').onclick=()=>wOpen(g);
+    if(e) tr.querySelector('.u-pdf').onclick=ev=>alPdf(e,ev.target);
+    if(g&&g.xml&&!x) wXml(g).then(()=>{ if(!tr.isConnected) return; const xx=WD.cache[g.xml.rel+'|'+g.xml.mtime]; if(!e&&xx) tr.querySelector('td:nth-child(2) b').textContent=xx.error?'(ملف الـ XML فيه مشكلة)':xx.name; });
+    tb.appendChild(tr); tb.appendChild(tr2);
+  });
+}
+// one file with the report of every wedding (opens in any browser, prints well)
+async function uExport(){
+  const list=allWeddings(); if(!list.length){ msg('u-msg','مفيش أفراح أعمل لها تقرير.',false); return; }
+  const btn=$('u-export'); btn.disabled=true; const old=btn.textContent; btn.textContent='بيجهّز التقرير…';
+  try{
+    const parts=[];
+    for(const it of list){
+      const r=await wedReportData(it), e=it.al, info=wedInfoHtml(it);
+      let s=`<section><h2>${esc(it.date||'من غير تاريخ')} — ${esc(info.name)}</h2><p>${info.html.replace(/<span class="chip">/g,'<span class="c">')}</p>`;
+      if(e&&e.closure){ s+=`<p>البورتال: ${esc(e.closure.state==='closed'?'مقفول':'مفتوح')}${e.closure.closesAt?' · بيقفل '+esc(new Date(e.closure.closesAt).toLocaleString('ar-EG')):''}</p>`; }
+      s+='<ul class="todo">'+r.todo.map(([k,t])=>`<li class="${k}">${U_ICON[k]} ${esc(t)}</li>`).join('')+'</ul>';
+      if(e&&e.selections){ const gsel=e.selections.groups, names=[...CEREMONIES,...Object.keys(gsel).filter(k=>!CEREMONIES.includes(k))];
+        s+='<h3>اختيارات العرسان</h3><table>'+names.map(n=>{ const l=gsel[n]||[]; return `<tr class="${l.length?'':'empty'}"><th>${esc(n)}</th><td>${l.length?l.map(x=>esc(x.title)+(x.artist?' — '+esc(x.artist):'')).join('<br>'):'فاضية'}</td></tr>`; }).join('')+'</table>'; }
+      if(r.x&&!r.x.error) s+='<h3>أغاني الـ XML</h3><table>'+r.x.sets.map(st=>`<tr><th>${esc(st.name)}</th><td>${st.tracks.map(t=>esc(t.name)+(t.artist?' — '+esc(t.artist):'')).join('<br>')||'فاضية'}</td></tr>`).join('')+'</table>';
+      if(r.rep&&!r.rep.error&&(r.rep.D.length||r.rep.C.length)) s+='<h3>الناقص من التقرير</h3><ul>'+[...r.rep.D.map(i=>[i,'مش لاقيها']),...r.rep.C.map(i=>[i,'مش متأكد'])].map(([i,k])=>`<li>${esc(i.text)} ${i.set?'['+esc(i.set)+']':''} — ${k}</li>`).join('')+'</ul>';
+      parts.push(s+'</section>');
+    }
+    const html=`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير الأفراح ${todayLocal()}</title><style>
+body{font-family:Segoe UI,Tahoma,Arial,sans-serif;margin:24px;color:#1b1b1f;line-height:1.7}h1{color:#7a1530;margin:0 0 4px}section{border:1px solid #ddd;border-radius:12px;padding:14px 18px;margin:16px 0;page-break-inside:avoid}
+h2{margin:0 0 6px;color:#7a1530;font-size:20px}h3{margin:12px 0 6px;font-size:16px}.c{display:inline-block;border:1px solid #ccc;border-radius:99px;padding:1px 10px;margin:2px;font-size:13px}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{border:1px solid #e3e3e3;padding:5px 8px;text-align:right;vertical-align:top}th{background:#faf5f7;width:190px}tr.empty td{color:#999}
+.todo{list-style:none;padding:0;margin:6px 0}.todo li.bad{color:#b3261e}.todo li.warn{color:#8a5a00}</style></head><body>
+<h1>تقرير الأفراح</h1><div>ISLAM AYMAN STUDIO · ${esc(new Date().toLocaleString('ar-EG'))} · ${list.length} فرح/إيفنت${AL.connected?'':' · (Audio Lab مش متربوط)'}</div>${parts.join('')}</body></html>`;
+    const r=await saveOut(new Blob([html],{type:'text/html'}),`تقرير الأفراح ${todayLocal()}.html`);
+    if(r) savedMsg('u-msg',r);
+  }catch(er){ msg('u-msg','حصلت مشكلة في التقرير: '+er.message,false); }
+  finally{ btn.disabled=false; btn.textContent=old; }
+}
+$('u-export').onclick=uExport;
+$('u-past').onchange=uRender;
 
 /* ---------- automatic updates ---------- */
 (function(){

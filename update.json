@@ -1,9 +1,10 @@
 {
- "version": "1.18.1",
- "shell": 5,
- "notes": "إصلاح: تسجيل الدخول في Audio Lab بقى شغال (الإيميل بيظهر وزرار Next موجود)",
+ "version": "1.19.0",
+ "shell": 6,
+ "notes": "جديد: كل الأفراح والإيفنتات بتظهر في \"أفراحي\" حتى لو فاضية، ولكل فرح تقرير كامل، وزرار يحفظ تقرير بكل الأفراح",
  "app": {
   "files": {
+   "audiolab.js": "b5c7d8e91f41b7082de858bfcbbdb58ab6c8b4db39d7bc973fda87c52727f43a",
    "fp.js": "6e9830e633eb606279d6a53df68bc49acaac2c0f71f7e34ad0cf564ff0d8f762",
    "icons/cdj.png": "d25420ec2ef0fc4d080e0d9a56bebe485edc210802134c178d12a0cd8a3013cc",
    "icons/charts.png": "6996e903d30c29f343c50d46959d9f39ca3e8e5bca4cff8c187e4545ddb80240",
@@ -17,7 +18,7 @@
    "icons/reels.png": "66b17d8d095a0f8d0a33d15650ff9ec27d77b353ff280ddb10a593712432219e",
    "icons/sampler.png": "8cc5b7404572c8ba2cb180a9fc13454ca3d9ee47f5682bbbd76a26ef5b9c765d",
    "icons/speaker.png": "496ee096b63389fcd2dd15a09d43ce4a4b28bf6dc02196289093d8441d6b5e07",
-   "index.html": "c28507c451243a1e6806ab0228ff0e59dae6dd13569b1c8ab749cd0a37b2cf78",
+   "index.html": "ca73d430900d401cd06f49743906df309ce9eb9cdb8a0da9db394074bca8c03d",
    "lame.min.js": "15d285e2587b3bdbfd18a68de6ce07cc074f7480a82c3815da2dc1c348ec6df4"
   }
  },
@@ -26,7 +27,7 @@
    "Windows-Setup/setup00.part",
    "Windows-Setup/setup01.part"
   ],
-  "size": 191375358,
-  "sha256": "d4df5d63749b530f205843c54ec935ee12f427db751d39a9ffd03acf26ea89d8"
+  "size": 191415382,
+  "sha256": "ceea32384a20f987a3a4db18e6143c7a88dc6f4e7fe0a9ca5e514c4d1928f778"
  }
 }
