@@ -148,21 +148,22 @@ async function events({ withSelections = true } = {}) {
   const today = ymd(new Date());
   const list = j.data.events.map(e => ({
     id: str(e.crmEventId || e.id), name: str(e.name), date: dateOnly(e.weddingDate), time: str(e.eventTime), type: str(e.eventType),
-    location: str(e.location), status: str(e.status), role: e.isMainDJ ? 'Main DJ' : 'Assistant DJ', rawDate: str(e.weddingDate), from: 'portal'
+    location: str(e.location), status: str(e.status), role: e.isMainDJ ? 'main' : e.isAssistantDJ ? 'assistant' : '', rawDate: str(e.weddingDate), from: 'portal'
   })).filter(e => e.id);
   // add every event from the site's "My Events" list (CRM) that the portal list doesn't have; fill in missing dates/places
   const diag = { portal: list.length, crm: null, added: 0 };
   if (b && b.status === 'success' && Array.isArray(b.data)) {
-    const djId = str(b.meta && b.meta.djId), byId = new Map(list.map(e => [e.id, e]));
+    const djId = str(b.meta && b.meta.djId), djName = str(b.meta && b.meta.djName).toLowerCase(), byId = new Map(list.map(e => [e.id, e]));
+    const isMe = (x) => !!x && ((djId && String(x.id || x) === djId) || (djName && str(x.name).toLowerCase() === djName));
+    const roleOf = (r) => isMe(r.Main_DJ) ? 'main' : isMe(r.Assistant_DJ) ? 'assistant' : '';
     diag.crm = b.data.length;
     for (const r of b.data) {
       const id = str(r.id); if (!id) continue;
       const crmDate = dateOnly(r.Date_Time_1), time = /T(\d{2}:\d{2})/.exec(str(r.Date_Time_1));
       const ex = byId.get(id);
-      if (ex) { if (!ex.date && crmDate) ex.date = crmDate; if (!ex.location) ex.location = str(r.Location); if (!ex.type) ex.type = str(r.Event_Type); if (!ex.status) ex.status = str(r.Status); continue; }
-      const main = r.Main_DJ && (r.Main_DJ.id || r.Main_DJ);
+      if (ex) { if (!ex.role) ex.role = roleOf(r); if (!ex.date && crmDate) ex.date = crmDate; if (!ex.location) ex.location = str(r.Location); if (!ex.type) ex.type = str(r.Event_Type); if (!ex.status) ex.status = str(r.Status); continue; }
       const e = { id, name: str(r.Client_Name) || str(r.Name), date: crmDate, time: time ? time[1] : '', type: str(r.Event_Type), location: str(r.Location),
-        status: str(r.Status), role: djId && String(main) === djId ? 'Main DJ' : (r.Assistant_DJ ? 'Assistant DJ' : 'DJ'), rawDate: str(r.Date_Time_1), from: 'crm' };
+        status: str(r.Status), role: roleOf(r), rawDate: str(r.Date_Time_1), from: 'crm' };
       if (/^EVN-?\d+/i.test(str(r.Name))) e.evn = (/EVN-?\d+/i.exec(str(r.Name)) || [''])[0].toUpperCase();
       list.push(e); byId.set(id, e); diag.added++;
     }

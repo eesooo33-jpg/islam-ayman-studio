@@ -155,6 +155,7 @@ canvas.wave{display:block;width:100%;background:#0d0b0f;border:1px solid var(--l
 .w-sug{grid-column:1/-1;font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:center;flex-wrap:wrap}.w-sug .btn{padding:4px 10px;font-size:12px}
 .w-mh{margin:16px 0 8px;font-size:15px}
 .btn.danger{border-color:#c0392b;background:linear-gradient(180deg,#a3203f,#5e0f22)}
+.role{display:inline-block;font-size:12px;font-weight:800;border-radius:99px;padding:2px 10px;margin-top:4px;white-space:nowrap}.role.main{background:linear-gradient(180deg,var(--wine2),var(--wine));color:#fff}.role.assistant{background:#2b3a55;color:#cfe0ff;border:1px solid #47618f}.role.none{border:1px dashed var(--line);color:var(--muted)}
 .u-tag{font-size:11px;font-weight:800;border-radius:99px;padding:1px 8px;margin-inline-start:4px}.u-tag.now{background:#a3203f;color:#fff}.u-tag.tom{background:#e8b04a;color:#1b1b1f}
 .u-rep-box{padding:8px 4px 12px}.u-todo{display:grid;gap:4px;font-size:14px}.u-todo .bad{color:#ff8fa3}.u-todo .warn{color:#f5d9a0}
 .al-auto{margin-top:10px;font-size:13.5px;line-height:1.8;border:1px solid #2a6e47;background:rgba(63,209,122,.06);border-radius:12px;padding:8px 12px}.al-auto:empty{display:none}
@@ -3865,6 +3866,10 @@ $('al-out').onclick=async()=>{ const y=await askChoice('اقطع الربط؟','
 setInterval(()=>{ if(curView==='wed'&&AL.data&&!$('w-all').classList.contains('hidden')) alRender(); },60000);   // the "hours left" counters
 
 /* ================= كل الأفراح: one list of EVERY event (Audio Lab + the files on this computer), each with a full report ================= */
+// your role in the event: main DJ or assistant (accepts the old 'Main DJ' text too)
+const roleKey=r=>/^main/i.test(r||'')?'main':/^assist/i.test(r||'')?'assistant':'';
+const roleText=r=>({main:'دي جي أساسي',assistant:'دي جي مساعد'})[roleKey(r)]||'دورك مش محدد';
+const roleBadge=r=>{ const k=roleKey(r); return `<span class="role ${k||'none'}">${k==='main'?'🎧':k==='assistant'?'🤝':'❔'} ${roleText(r)}</span>`; };
 const todayLocal=()=>{ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
 const dayTag=d=>{ if(!d) return ''; const t=todayLocal(), tm=new Date(); tm.setDate(tm.getDate()+1);
   const tom=tm.getFullYear()+'-'+String(tm.getMonth()+1).padStart(2,'0')+'-'+String(tm.getDate()).padStart(2,'0');
@@ -3909,7 +3914,7 @@ function wedInfoHtml(it){
   const e=it.al, x=it.local&&it.local.xml&&WD.cache[it.local.xml.rel+'|'+it.local.xml.mtime];
   const name=e?e.name:(x&&!x.error?x.name:'(من غير اسم)');
   return {name,html:[ ['التاريخ',it.date?`${it.date} · ${fmtDate(it.date)}${e&&e.time?' · '+e.time:''}`:'لسه مفيش تاريخ'],
-    ['المكان',e&&e.location], ['النوع',e&&e.type], ['الـ DJ',e&&e.role], ['الحالة',e&&e.status], ['EVN',e&&e.evn] ]
+    ['المكان',e&&e.location], ['النوع',e&&e.type], ['دوري',e&&roleText(e.role)], ['الحالة',e&&e.status], ['EVN',e&&e.evn] ]
     .filter(([k,v])=>v).map(([k,v])=>`<span class="chip">${k} <b class="latin">${esc(v)}</b></span>`).join(' ')};
 }
 async function uReportHtml(it){
@@ -3929,6 +3934,8 @@ function uRender(){
   $('u-msg').className='msg';
   if(!list.length){ msg('u-msg',AL.connected?'مفيش أفراح جاية، لا في Audio Lab ولا في الفولدر.':'مفيش أفراح ظاهرة. اربط Audio Lab من فوق عشان كل أفراحك تظهر، حتى اللي مفيهاش ملفات.',false); return; }
   if(!AL.connected) msg('u-msg','Audio Lab مش متربوط، فظاهر بس الأفراح اللي ليها ملفات في الفولدر. اربطه عشان كل الأفراح تظهر.',false);
+  else{ const al=list.filter(it=>it.al), m=al.filter(it=>roleKey(it.al.role)==='main').length, a=al.filter(it=>roleKey(it.al.role)==='assistant').length;
+    msg('u-msg',`${list.length} فرح/إيفنت · 🎧 دي جي أساسي في ${m} · 🤝 دي جي مساعد في ${a}`+(al.length-m-a?` · ${al.length-m-a} دورك فيهم مش محدد`:''),true); }
   list.forEach((it,i)=>{
     const e=it.al, g=it.local, key=(e?e.id:'')+'|'+it.date;
     const x=g&&g.xml&&WD.cache[g.xml.rel+'|'+g.xml.mtime];
@@ -3937,7 +3944,7 @@ function uRender(){
     const chip=(on,t)=>`<span class="chip" style="${on?'':'opacity:.35;text-decoration:line-through'}">${t}</span>`;
     const tr=document.createElement('tr');
     tr.innerHTML=`<td><b class="latin">${esc(it.date||'—')}</b> ${dayTag(it.date)}<div style="color:var(--muted);font-size:12px">${it.date?esc(fmtDate(it.date)):'لسه مفيش تاريخ'}</div></td>
-      <td><b class="latin">${esc(name)}</b><div class="latin" style="color:var(--muted);font-size:12px">${esc([e&&e.evn,e&&e.type,e&&e.role,e&&e.status].filter(Boolean).join(' · '))}</div></td>
+      <td><b class="latin">${esc(name)}</b><div class="latin" style="color:var(--muted);font-size:12px">${esc([e&&e.evn,e&&e.type,e&&e.status].filter(Boolean).join(' · '))}</div>${e?roleBadge(e.role):''}</td>
       <td class="latin">${esc(e?e.location:'')}</td><td>${e?alPortal(e):'<span style="color:var(--muted);font-size:12px">—</span>'}</td>
       <td style="white-space:nowrap">${e?chip(true,'اختيارات '+(total==null?'؟':total)):chip(false,'Audio Lab')} ${chip(g&&g.xml,'XML')} ${chip(g&&g.pdf,'PDF')} ${chip(g&&g.report,'تقرير')}</td>
       <td style="white-space:nowrap"><button class="btn primary u-rep" style="padding:6px 10px;font-size:13px">التقرير</button>${g&&g.xml?' <button class="btn u-open" style="padding:6px 10px;font-size:13px">افتح</button>':''}${e?' <button class="btn u-pdf" style="padding:6px 10px;font-size:13px">نزّل الـ PDF</button>':''}</td>`;
@@ -4048,7 +4055,7 @@ async function diagText(){
       const t=todayLocal(); const up=d.events.filter(e=>!e.date||e.date>=t);
       add('الجاية',up.length);
       for(const e of d.events.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')).slice(-60))
-        L.push('  - '+(e.date||'(من غير تاريخ)')+' | خام: '+(e.rawDate||'')+' | '+(e.type||'')+' | '+(e.status||'')+' | '+(e.from||'')+' | '+(e.selections?(e.selections.noPortal?'مفيش بورتال':'اختيارات '+Object.values(e.selections.groups).reduce((a,l)=>a+l.length,0)):(e.selError?'خطأ اختيارات':'-')));
+        L.push('  - '+(e.date||'(من غير تاريخ)')+' | خام: '+(e.rawDate||'')+' | '+(e.type||'')+' | '+(e.status||'')+' | '+roleText(e.role)+' | '+(e.from||'')+' | '+(e.selections?(e.selections.noPortal?'مفيش بورتال':'اختيارات '+Object.values(e.selections.groups).reduce((a,l)=>a+l.length,0)):(e.selError?'خطأ اختيارات':'-')));
     } }catch(e){ add('قراية الإيفنتات','خطأ '+e.message); }
   try{ const w=await APP.wed.list(); add('فولدر الأفراح',(w.exists?'موجود':'مش موجود')+' · '+w.files.length+' ملف · '+w.files.map(f=>f.name).slice(0,40).join(', ')); }catch(e){ add('فولدر الأفراح','خطأ '+e.message); }
   return 'تقرير مشكلة — Islam Ayman Studio\n'+L.join('\n');
