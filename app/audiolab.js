@@ -4,6 +4,10 @@
 // Endpoints found in the site's own app code (Angular app at /app/, December 2026). All are GET requests that only read:
 //   GET /server/api/dj/my-events                    → {status:'success', data:{events:[{crmEventId, name, weddingDate, eventTime,
 //                                                      eventType, location, status, isMainDJ, …}], djId}}
+//   GET /server/api/dj/bulk-events                 → {status:'success', meta:{djId, djName}, data:[CRM records: id, Name, Client_Name, Event_Type,
+//                                                      Status, Location{name}, Main_DJ{id,name}, Assistant_DJ{id,name}, Date_Time_1, …contacts…}]
+//                                                      (the site's "My Events" page. It has EVERY event, also those not set up in the couple's portal
+//                                                      yet, which /dj/my-events leaves out.)
 //   GET /server/api/crm/events/{crmEventId}         → {data:{Name, Event_ID, portalClosure:{state:'open'|'closesSoon'|'closed',
 //                                                      closesAt, weddingAt, manual, unlocked}, …couple contacts…}}
 //   GET /server/api/selections/by-crm-event/{id}    → {event:{ROWID, Name}, selections:[{ceremonyName, songName, artistNames}]}
@@ -106,8 +110,7 @@ function dateOnly(v) {
   let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s); if (m) return m[1] + '-' + pad(m[2]) + '-' + pad(m[3]);
   m = /^(\d{4})-(\d{2})-(\d{2})[T ]/.exec(s);
   if (m) { if (/(Z|[+-]\d{2}:?\d{2})$/i.test(s)) { const d = new Date(s); if (!isNaN(d)) return ymd(d); } return m[1] + '-' + m[2] + '-' + m[3]; }
-  m = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/.exec(s); if (m) return m[3] + '-' + pad(m[2]) + '-' + pad(m[1]);   // day/month/year (Egypt)
-  const d = new Date(s); return isNaN(d) ? '' : ymd(d);
+  const d = new Date(s); return isNaN(d) ? '' : ymd(d);     // the same way the site itself reads it
 }
 async function status() {
   try { const j = await get('/server/api/dj/my-events', { timeout: 12000 }); return { connected: j && j.status === 'success' }; }
@@ -118,8 +121,11 @@ async function pool(items, n, fn) { const out = new Array(items.length); let i =
   return out; }
 
 async function selections(crmId) {
-  const j = await get('/server/api/selections/by-crm-event/' + encodeURIComponent(crmId));
+  let j;
+  try { j = await get('/server/api/selections/by-crm-event/' + encodeURIComponent(crmId)); }
+  catch (e) { if (e.code === 'http' && /\b404\b/.test(e.message)) return { rowId: '', groups: {}, noPortal: true }; throw e; }
   if (!j || typeof j !== 'object' || !('selections' in j || 'event' in j)) fail('changed');
+  if (!j.event) return { rowId: '', groups: {}, noPortal: true };   // the couple's portal isn't set up yet
   const groups = {};
   for (const s of Array.isArray(j.selections) ? j.selections : []) {
     const g = str(s.ceremonyName) || 'Uncategorized';
@@ -137,13 +143,30 @@ async function details(crmId) {
 }
 // all my events, plus details and the couple's song choices for the coming ones
 async function events({ withSelections = true } = {}) {
-  const j = await get('/server/api/dj/my-events');
+  const [j, b] = await Promise.all([get('/server/api/dj/my-events'), get('/server/api/dj/bulk-events').catch(e => (e.code === 'login' ? Promise.reject(e) : { error: e.message }))]);
   if (!j || j.status !== 'success' || !j.data || !Array.isArray(j.data.events)) fail('changed');
   const today = ymd(new Date());
   const list = j.data.events.map(e => ({
     id: str(e.crmEventId || e.id), name: str(e.name), date: dateOnly(e.weddingDate), time: str(e.eventTime), type: str(e.eventType),
-    location: str(e.location), status: str(e.status), role: e.isMainDJ ? 'Main DJ' : 'Assistant DJ', rawDate: str(e.weddingDate)
+    location: str(e.location), status: str(e.status), role: e.isMainDJ ? 'Main DJ' : 'Assistant DJ', rawDate: str(e.weddingDate), from: 'portal'
   })).filter(e => e.id);
+  // add every event from the site's "My Events" list (CRM) that the portal list doesn't have; fill in missing dates/places
+  const diag = { portal: list.length, crm: null, added: 0 };
+  if (b && b.status === 'success' && Array.isArray(b.data)) {
+    const djId = str(b.meta && b.meta.djId), byId = new Map(list.map(e => [e.id, e]));
+    diag.crm = b.data.length;
+    for (const r of b.data) {
+      const id = str(r.id); if (!id) continue;
+      const crmDate = dateOnly(r.Date_Time_1), time = /T(\d{2}:\d{2})/.exec(str(r.Date_Time_1));
+      const ex = byId.get(id);
+      if (ex) { if (!ex.date && crmDate) ex.date = crmDate; if (!ex.location) ex.location = str(r.Location); if (!ex.type) ex.type = str(r.Event_Type); if (!ex.status) ex.status = str(r.Status); continue; }
+      const main = r.Main_DJ && (r.Main_DJ.id || r.Main_DJ);
+      const e = { id, name: str(r.Client_Name) || str(r.Name), date: crmDate, time: time ? time[1] : '', type: str(r.Event_Type), location: str(r.Location),
+        status: str(r.Status), role: djId && String(main) === djId ? 'Main DJ' : (r.Assistant_DJ ? 'Assistant DJ' : 'DJ'), rawDate: str(r.Date_Time_1), from: 'crm' };
+      if (/^EVN-?\d+/i.test(str(r.Name))) e.evn = (/EVN-?\d+/i.exec(str(r.Name)) || [''])[0].toUpperCase();
+      list.push(e); byId.set(id, e); diag.added++;
+    }
+  } else if (b && b.error) diag.crmError = b.error;
   // EVERY coming event (and any event with no date yet) gets its details and the couple's choices — even if they chose nothing
   const upcoming = list.filter(e => !e.date || e.date >= today).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999')).slice(0, 150);
   const det = await pool(upcoming, 5, e => details(e.id));
@@ -152,10 +175,10 @@ async function events({ withSelections = true } = {}) {
     const sel = await pool(upcoming, 4, e => selections(e.id));
     upcoming.forEach((e, i) => { const s = sel[i]; if (s && !s.error) e.selections = s; else if (s) e.selError = s.error; });
   }
-  return { events: list, fetchedAt: Date.now() };
+  return { events: list, fetchedAt: Date.now(), diag };
 }
 async function pdf(crmId) {
-  const s = await selections(crmId); if (!s.rowId) fail('changed', 'no ROWID');
+  const s = await selections(crmId); if (!s.rowId) throw new ALError('noportal', 'الفرح ده لسه ما اتعملوش بورتال على Audio Lab، فمفيش PDF اختيارات لسه.');
   const buf = await get('/server/api/pdf/event-selection/' + encodeURIComponent(s.rowId), { binary: true, timeout: 90000 });
   if (buf.slice(0, 4).toString() !== '%PDF') fail('changed', 'not a PDF');
   return buf;

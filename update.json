@@ -1,10 +1,10 @@
 {
- "version": "1.19.1",
+ "version": "1.19.2",
  "shell": 6,
- "notes": "جديد: الـ PDF بتاع كل فرح بينزل لوحده في فولدر الشغل اللي جاي أول ما البورتال يقفل (قبل الإيفنت بـ 48 ساعة)",
+ "notes": "إصلاح: كل الإيفنتات بتظهر، حتى اللي لسه ما اتعملهاش بورتال على Audio Lab (زي فرح بكرة). اقفل البرنامج وافتحه تاني بعد التحديث",
  "app": {
   "files": {
-   "audiolab.js": "b5c7d8e91f41b7082de858bfcbbdb58ab6c8b4db39d7bc973fda87c52727f43a",
+   "audiolab.js": "e1fb8b66045e1dc25df4349cac1776856e078d50fde1d34d0174c476a0f67869",
    "fp.js": "6e9830e633eb606279d6a53df68bc49acaac2c0f71f7e34ad0cf564ff0d8f762",
    "icons/cdj.png": "d25420ec2ef0fc4d080e0d9a56bebe485edc210802134c178d12a0cd8a3013cc",
    "icons/charts.png": "6996e903d30c29f343c50d46959d9f39ca3e8e5bca4cff8c187e4545ddb80240",
@@ -18,7 +18,7 @@
    "icons/reels.png": "66b17d8d095a0f8d0a33d15650ff9ec27d77b353ff280ddb10a593712432219e",
    "icons/sampler.png": "8cc5b7404572c8ba2cb180a9fc13454ca3d9ee47f5682bbbd76a26ef5b9c765d",
    "icons/speaker.png": "496ee096b63389fcd2dd15a09d43ce4a4b28bf6dc02196289093d8441d6b5e07",
-   "index.html": "a733490fd0edc472cd7c0dbacd67aabcd86d6d879a0c78201389339c2af6a8a7",
+   "index.html": "464474bc4afd2e95119ce754562b59cb458a1e320b6cfdb50f4c13864d859656",
    "lame.min.js": "15d285e2587b3bdbfd18a68de6ce07cc074f7480a82c3815da2dc1c348ec6df4"
   }
  },

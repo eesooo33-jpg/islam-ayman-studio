@@ -3805,6 +3805,7 @@ const wedByDate=d=>WD.list.find(x=>x.date===d&&x.xml);
 function alCeremonies(e,xmlX){
   if(e.selError) return `<div class="msg show err">مقدرتش أجيب الاختيارات: ${esc(e.selError)}</div>`;
   if(!e.selections) return '<div class="note">الاختيارات بتظهر للأحداث الجاية بس.</div>';
+  if(e.selections.noPortal) return '<div class="note">لسه مفيش بورتال للعرسان على Audio Lab للفرح ده، فمفيش اختيارات.</div>';
   const g=e.selections.groups, names=[...CEREMONIES,...Object.keys(g).filter(k=>!CEREMONIES.includes(k))];
   const xmlTracks=xmlX&&!xmlX.error?xmlX.sets.flatMap(s=>s.tracks):null;
   const inXml=s=>{ if(!xmlTracks) return ''; const A=wTok(s.title+' '+s.artist); if(!A.size) return '';
@@ -3818,7 +3819,7 @@ async function alRender(){
   box.innerHTML=ch?(ch.list.length?`<div class="al-chg"><b>اتغيّر من آخر مرة:</b><br>${ch.list.slice(0,40).join('<br>')}</div>`:'<div class="note" style="margin-top:8px">مفيش تغيير من آخر مرة.</div>'):'';
   uRender();
   const d=AL.data; $('al-tbl').classList.add('hidden'); if(!d) return;
-  $('al-when').textContent='آخر تحديث: '+new Date(d.fetchedAt).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
+  $('al-when').textContent='آخر تحديث: '+new Date(d.fetchedAt).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'})+(d.diag?` · من الموقع: ${d.events.length} إيفنت`+(d.diag.crm!=null?` (${d.diag.added} منهم من صفحة My Events بس)`:d.diag.crmError?' (صفحة My Events ما ردتش)':''):'');
   return;
   const today=todayLocal();
   const up=d.events.filter(e=>!e.date||e.date>=today).sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999'));
@@ -3885,7 +3886,8 @@ async function wedReportData(it){
   if(!e) r.todo.push(['warn',AL.connected?'مش لاقي الفرح ده في Audio Lab.':'Audio Lab مش متربوط، فمعلومات الموقع مش ظاهرة. اربطه من فوق.']);
   else{
     if(e.selError) r.todo.push(['bad','مقدرتش أجيب الاختيارات من Audio Lab: '+e.selError]);
-    else if(total===0) r.todo.push(['warn','العرسان لسه ما اختاروش ولا أغنية (كل الفقرات فاضية).']);
+    else if(e.selections&&e.selections.noPortal) r.todo.push(['warn','الفرح ده لسه ما اتعملوش بورتال للعرسان على Audio Lab، فمفيش اختيارات ولا PDF لسه.']);
+    else if(total===0&&!(e.selections&&e.selections.noPortal)) r.todo.push(['warn','العرسان لسه ما اختاروش ولا أغنية (كل الفقرات فاضية).']);
     else if(total!=null) r.todo.push(['ok',`العرسان اختاروا ${total} أغنية`+(emptyC.length?` · ${emptyC.length} فقرة لسه فاضية`:' في كل الفقرات')]);
     const c=e.closure;
     if(c&&c.state==='closed') r.todo.push(['ok','البورتال مقفول: الاختيارات نهائية.']);
@@ -3935,7 +3937,7 @@ function uRender(){
     const chip=(on,t)=>`<span class="chip" style="${on?'':'opacity:.35;text-decoration:line-through'}">${t}</span>`;
     const tr=document.createElement('tr');
     tr.innerHTML=`<td><b class="latin">${esc(it.date||'—')}</b> ${dayTag(it.date)}<div style="color:var(--muted);font-size:12px">${it.date?esc(fmtDate(it.date)):'لسه مفيش تاريخ'}</div></td>
-      <td><b class="latin">${esc(name)}</b><div class="latin" style="color:var(--muted);font-size:12px">${esc([e&&e.evn,e&&e.type,e&&e.role].filter(Boolean).join(' · '))}</div></td>
+      <td><b class="latin">${esc(name)}</b><div class="latin" style="color:var(--muted);font-size:12px">${esc([e&&e.evn,e&&e.type,e&&e.role,e&&e.status].filter(Boolean).join(' · '))}</div></td>
       <td class="latin">${esc(e?e.location:'')}</td><td>${e?alPortal(e):'<span style="color:var(--muted);font-size:12px">—</span>'}</td>
       <td style="white-space:nowrap">${e?chip(true,'اختيارات '+(total==null?'؟':total)):chip(false,'Audio Lab')} ${chip(g&&g.xml,'XML')} ${chip(g&&g.pdf,'PDF')} ${chip(g&&g.report,'تقرير')}</td>
       <td style="white-space:nowrap"><button class="btn primary u-rep" style="padding:6px 10px;font-size:13px">التقرير</button>${g&&g.xml?' <button class="btn u-open" style="padding:6px 10px;font-size:13px">افتح</button>':''}${e?' <button class="btn u-pdf" style="padding:6px 10px;font-size:13px">نزّل الـ PDF</button>':''}</td>`;
@@ -4014,7 +4016,7 @@ async function autoPdfTick(given){
     const store=await wStore(), done=store.__autoPdf||(store.__autoPdf={}), today=todayLocal(), now=Date.now();
     let changed=false;
     for(const e of r.data.events){
-      if(!e.date||e.date<today||done[e.id]) continue;
+      if(!e.date||e.date<today||done[e.id]||/cancel|refund/i.test(e.status||'')||(e.selections&&e.selections.noPortal)) continue;
       const c=e.closure, closes=c&&c.closesAt?Date.parse(c.closesAt):Date.parse(e.date+'T00:00:00')-48*3600e3;
       if(!((c&&c.state==='closed')||now>=closes)) continue;          // portal still open: not yet
       const res=await APP.audiolab.pdf(e.id,e.date,false);
