@@ -1,7 +1,7 @@
 {
- "version": "1.19.2",
+ "version": "1.19.3",
  "shell": 6,
- "notes": "إصلاح: كل الإيفنتات بتظهر، حتى اللي لسه ما اتعملهاش بورتال على Audio Lab (زي فرح بكرة). اقفل البرنامج وافتحه تاني بعد التحديث",
+ "notes": "جديد: زرار \"انسخ تقرير المشكلة\" في صفحة أفراحي",
  "app": {
   "files": {
    "audiolab.js": "e1fb8b66045e1dc25df4349cac1776856e078d50fde1d34d0174c476a0f67869",
@@ -18,7 +18,7 @@
    "icons/reels.png": "66b17d8d095a0f8d0a33d15650ff9ec27d77b353ff280ddb10a593712432219e",
    "icons/sampler.png": "8cc5b7404572c8ba2cb180a9fc13454ca3d9ee47f5682bbbd76a26ef5b9c765d",
    "icons/speaker.png": "496ee096b63389fcd2dd15a09d43ce4a4b28bf6dc02196289093d8441d6b5e07",
-   "index.html": "464474bc4afd2e95119ce754562b59cb458a1e320b6cfdb50f4c13864d859656",
+   "index.html": "81d13a4a1419263084c2b5c58c5be55d8d50324c0761cdaf49d181c35701d88c",
    "lame.min.js": "15d285e2587b3bdbfd18a68de6ce07cc074f7480a82c3815da2dc1c348ec6df4"
   }
  },

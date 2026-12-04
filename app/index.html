@@ -947,7 +947,7 @@ footer{text-align:center;color:#5d535a;font-size:12px;letter-spacing:3px;padding
         <div class="al-box" id="al-box">
           <div class="row" style="justify-content:space-between;align-items:center">
             <div style="display:flex;align-items:center;gap:10px"><b style="font-size:17px">Audio Lab</b><span id="al-state" class="al-state off">مش متصل</span><span id="al-when" style="color:var(--muted);font-size:12px"></span></div>
-            <div class="row" style="margin:0"><button class="btn primary" id="al-link">اربط Audio Lab</button><button class="btn hidden" id="al-refresh">حدّث</button><button class="btn hidden" id="al-out">اقطع الربط</button></div>
+            <div class="row" style="margin:0"><button class="btn primary" id="al-link">اربط Audio Lab</button><button class="btn hidden" id="al-refresh">حدّث</button><button class="btn hidden" id="al-out">اقطع الربط</button><button class="btn" id="al-diag">انسخ تقرير المشكلة</button></div>
           </div>
           <div class="msg" id="al-msg"></div>
           <div id="al-auto" class="al-auto"></div>
@@ -4033,6 +4033,33 @@ async function autoPdfTick(given){
   finally{ AUTO.running=false; }
 }
 dataReady.then(()=>{ setTimeout(autoPdfTick,15000); setInterval(autoPdfTick,15*60*1000); });
+
+/* ---------- "copy a problem report": what Claude needs to fix things, WITHOUT phones/e-mails/passwords ---------- */
+async function diagText(){
+  const L=[]; const add=(k,v)=>L.push(k+': '+v);
+  try{ add('النسخة','v'+(await APP.appVersion())); }catch(e){ add('النسخة','؟'); }
+  try{ const u=await APP.update.state(); add('التحديث',u.status+(u.version?' '+u.version:'')+(u.error?' · '+u.error:'')); }catch(e){}
+  add('النهارده',todayLocal()+' · '+Intl.DateTimeFormat().resolvedOptions().timeZone);
+  try{ const st=await APP.audiolab.status(); add('Audio Lab',st.connected?'متصل':'مش متصل'+(st.code?' ('+st.code+')':'')); }catch(e){ add('Audio Lab','خطأ '+e.message); }
+  add('اتربط قبل كده',SETTINGS.alLinked?'أيوه':'لأ');
+  try{ const r=await APP.audiolab.events();
+    if(!r.ok) add('قراية الإيفنتات','فشلت: '+r.code+' · '+r.error);
+    else{ const d=r.data; add('الإيفنتات من الموقع',d.events.length+' · '+JSON.stringify(d.diag||{}));
+      const t=todayLocal(); const up=d.events.filter(e=>!e.date||e.date>=t);
+      add('الجاية',up.length);
+      for(const e of d.events.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')).slice(-60))
+        L.push('  - '+(e.date||'(من غير تاريخ)')+' | خام: '+(e.rawDate||'')+' | '+(e.type||'')+' | '+(e.status||'')+' | '+(e.from||'')+' | '+(e.selections?(e.selections.noPortal?'مفيش بورتال':'اختيارات '+Object.values(e.selections.groups).reduce((a,l)=>a+l.length,0)):(e.selError?'خطأ اختيارات':'-')));
+    } }catch(e){ add('قراية الإيفنتات','خطأ '+e.message); }
+  try{ const w=await APP.wed.list(); add('فولدر الأفراح',(w.exists?'موجود':'مش موجود')+' · '+w.files.length+' ملف · '+w.files.map(f=>f.name).slice(0,40).join(', ')); }catch(e){ add('فولدر الأفراح','خطأ '+e.message); }
+  return 'تقرير مشكلة — Islam Ayman Studio\n'+L.join('\n');
+}
+$('al-diag').onclick=async()=>{
+  const b=$('al-diag'); b.disabled=true; const old=b.textContent; b.textContent='بيجمّع…';
+  try{ const t=await diagText(); await navigator.clipboard.writeText(t).catch(()=>{ const ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); });
+    msg('al-msg','✓ اتنسخ. روح لمحادثة Claude ودوس Ctrl+V وابعته.',true); }
+  catch(e){ msg('al-msg','مقدرتش أنسخ: '+e.message,false); }
+  finally{ b.disabled=false; b.textContent=old; }
+};
 
 /* ---------- automatic updates ---------- */
 (function(){
