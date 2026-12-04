@@ -157,6 +157,7 @@ canvas.wave{display:block;width:100%;background:#0d0b0f;border:1px solid var(--l
 .btn.danger{border-color:#c0392b;background:linear-gradient(180deg,#a3203f,#5e0f22)}
 .u-tag{font-size:11px;font-weight:800;border-radius:99px;padding:1px 8px;margin-inline-start:4px}.u-tag.now{background:#a3203f;color:#fff}.u-tag.tom{background:#e8b04a;color:#1b1b1f}
 .u-rep-box{padding:8px 4px 12px}.u-todo{display:grid;gap:4px;font-size:14px}.u-todo .bad{color:#ff8fa3}.u-todo .warn{color:#f5d9a0}
+.al-auto{margin-top:10px;font-size:13.5px;line-height:1.8;border:1px solid #2a6e47;background:rgba(63,209,122,.06);border-radius:12px;padding:8px 12px}.al-auto:empty{display:none}
 .al-box{border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:8px;background:linear-gradient(160deg,#18131b,#120e14)}
 .al-state{font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;border:1px solid var(--line)}
 .al-state.on{color:#3fd17a;border-color:#2a6e47;background:rgba(63,209,122,.08)}.al-state.off{color:var(--muted)}
@@ -949,6 +950,7 @@ footer{text-align:center;color:#5d535a;font-size:12px;letter-spacing:3px;padding
             <div class="row" style="margin:0"><button class="btn primary" id="al-link">اربط Audio Lab</button><button class="btn hidden" id="al-refresh">حدّث</button><button class="btn hidden" id="al-out">اقطع الربط</button></div>
           </div>
           <div class="msg" id="al-msg"></div>
+          <div id="al-auto" class="al-auto"></div>
           <div id="al-changes"></div>
           <div class="tbl-wrap hidden" id="al-tbl" style="margin-top:10px"><table><thead><tr><th>التاريخ</th><th>الحدث</th><th>المكان</th><th>النوع</th><th>الـ DJ</th><th>الحالة</th><th>البورتال</th><th></th></tr></thead><tbody id="al-body"></tbody></table></div>
           <div class="note" style="margin-top:8px">البرنامج بيقرا بس من Audio Lab: عمره ما بيغيّر حاجة على الموقع. وتسجيل الدخول بتعمله إنت بنفسك في نافذة الموقع، والبرنامج مش بيشوف ولا بيحفظ الباسوورد. وأرقام وإيميلات العرسان مش بتتعرض ولا بتتحفظ.</div>
@@ -3741,6 +3743,7 @@ function alState(on){ AL.connected=on; const s=$('al-state'); s.textContent=on?'
   $('al-link').textContent=on?'سجّل دخول تاني':'اربط Audio Lab'; $('al-link').classList.toggle('primary',!on);
   $('al-refresh').classList.toggle('hidden',!on); $('al-out').classList.toggle('hidden',!on); }
 async function alInit(){
+  autoPdfRender();
   if(!APP||!APP.audiolab){ $('al-box').classList.add('hidden'); return; }
   if(AL.busy) return;
   if(AL.data){ alRender(); }
@@ -3782,6 +3785,7 @@ async function alRefresh(){
     AL.data=r.data;
     if(prev){ const ch=alDiff(prev,r.data); store.__alChanges={at:Date.now(),list:ch}; }
     store.__audiolab=alSnap(r.data); wSave();
+    setTimeout(()=>autoPdfTick(r.data),300);
     alRender();
   }catch(e){ msg('al-msg','حصلت مشكلة: '+e.message,false); }
   finally{ AL.busy=false; $('al-refresh').disabled=false; }
@@ -3885,7 +3889,8 @@ async function wedReportData(it){
     else if(total!=null) r.todo.push(['ok',`العرسان اختاروا ${total} أغنية`+(emptyC.length?` · ${emptyC.length} فقرة لسه فاضية`:' في كل الفقرات')]);
     const c=e.closure;
     if(c&&c.state==='closed') r.todo.push(['ok','البورتال مقفول: الاختيارات نهائية.']);
-    else if(c&&c.closesAt){ const h=Math.ceil((new Date(c.closesAt)-Date.now())/3600000); if(h>0) r.todo.push([h<=48?'warn':'ok',`البورتال مفتوح، باقي ${h} ساعة على القفل: العرسان ممكن لسه يغيّروا.`]); }
+    else if(c&&c.closesAt){ const h=Math.ceil((new Date(c.closesAt)-Date.now())/3600000); if(h>0) r.todo.push([h<=48?'warn':'ok',`البورتال مفتوح، باقي ${h} ساعة على القفل: العرسان ممكن لسه يغيّروا. الـ PDF هينزل لوحده أول ما يقفل.`]); }
+    const ad=WD.store&&WD.store.__autoPdf&&WD.store.__autoPdf[e.id]; if(ad) r.todo.push([ad.skipped?'warn':'ok',ad.skipped?'كان فيه PDF قبل كده، فالتنزيل التلقائي ما كتبش فوقه.':'الـ PDF النهائي نزل لوحده بعد قفل البورتال.']);
   }
   // files
   if(!g||!g.xml) r.todo.push(['warn','مفيش ملف XML للفرح ده في فولدر "الشغل اللي جاي".']);
@@ -3974,6 +3979,58 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{border:1px solid 
 }
 $('u-export').onclick=uExport;
 $('u-past').onchange=uRender;
+
+/* ================= the selections PDF downloads ITSELF when the portal closes (48 hours before the event) =================
+   Runs in the background while the program is open: every 15 minutes, and right after it starts (so anything that closed
+   while the program was off is caught up). The file goes to the weddings folder as YYYY-MM-DD.pdf. A PDF that's already
+   there is never overwritten automatically; you get a button to replace it if you want. */
+const AUTO={running:false,last:null};
+function autoNote(html){ const el=$('al-auto'); if(el) el.innerHTML=html; }
+function osNotify(title,body){ try{ new Notification(title,{body,silent:false}); }catch(e){} }
+async function autoPdfRender(){
+  const el=$('al-auto'); if(!el) return; const store=await wStore(), done=store.__autoPdf||{};
+  const today=todayLocal(), rows=Object.entries(done).filter(([id,d])=>!d.date||d.date>=today).sort((a,b)=>(a[1].date||'').localeCompare(b[1].date||''));
+  let h='⏱ <b>التنزيل التلقائي للـ PDF شغال:</b> أول ما البورتال يقفل (قبل الإيفنت بـ 48 ساعة) الـ PDF بينزل لوحده في فولدر الأفراح.';
+  if(AUTO.last) h+=` <span style="color:var(--muted)">آخر فحص: ${new Date(AUTO.last).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'})}</span>`;
+  for(const [id,d] of rows){
+    if(d.skipped) h+=`<div class="u-todo"><div class="warn">⚠️ <span class="latin">${esc(d.date)} — ${esc(d.name||'')}</span>: كان فيه PDF موجود قبل كده، فما كتبتش فوقه. <button class="btn al-auto-rep" data-id="${esc(id)}" style="padding:3px 10px;font-size:12px">استبدله بنسخة Audio Lab</button></div></div>`;
+    else h+=`<div class="u-todo"><div class="ok">✅ <span class="latin">${esc(d.date)} — ${esc(d.name||'')}</span>: الـ PDF نزل لوحده ${esc(new Date(d.at).toLocaleString('ar-EG',{weekday:'short',hour:'2-digit',minute:'2-digit'}))}</div></div>`;
+  }
+  el.innerHTML=h;
+  el.querySelectorAll('.al-auto-rep').forEach(b=>b.onclick=async()=>{
+    const d=done[b.dataset.id]; b.disabled=true;
+    const r=await APP.audiolab.pdf(b.dataset.id,d.date,true);
+    if(r.ok){ delete d.skipped; d.at=Date.now(); d.file=r.data.file; wSave(); autoPdfRender(); WD.cache={}; if(curView==='wed') wLoad(); }
+    else { b.disabled=false; msg('al-msg',r.error,false); }
+  });
+}
+async function autoPdfTick(given){
+  if(AUTO.running||!APP||!APP.audiolab||!SETTINGS.alLinked) return; AUTO.running=true;
+  try{
+    const r=given?{ok:true,data:given}:await APP.audiolab.events();
+    AUTO.last=Date.now();
+    if(!r.ok){ if(r.code==='login'){ alState(false); autoNote('⚠️ <b>التنزيل التلقائي للـ PDF واقف:</b> جلسة Audio Lab انتهت. دوس "سجّل دخول تاني".'); osNotify('Islam Ayman Studio','جلسة Audio Lab انتهت، سجّل دخول تاني عشان الـ PDF ينزل لوحده.'); } return; }
+    AL.data=r.data; alState(true);
+    const store=await wStore(), done=store.__autoPdf||(store.__autoPdf={}), today=todayLocal(), now=Date.now();
+    let changed=false;
+    for(const e of r.data.events){
+      if(!e.date||e.date<today||done[e.id]) continue;
+      const c=e.closure, closes=c&&c.closesAt?Date.parse(c.closesAt):Date.parse(e.date+'T00:00:00')-48*3600e3;
+      if(!((c&&c.state==='closed')||now>=closes)) continue;          // portal still open: not yet
+      const res=await APP.audiolab.pdf(e.id,e.date,false);
+      if(!res.ok){ if(res.code==='login') break; continue; }        // try again next time
+      if(res.data.exists){ done[e.id]={date:e.date,name:e.name,at:now,skipped:true,file:res.data.file}; }
+      else { done[e.id]={date:e.date,name:e.name,at:now,file:res.data.file};
+        osNotify('PDF الفرح نزل ✓',`${e.date} — ${e.name}: اتحفظ في فولدر الشغل اللي جاي`);
+        logEdit('PDF اختيارات العرسان نزل لوحده',e.date+'.pdf',e.name); }
+      changed=true;
+    }
+    if(changed){ wSave(); WD.cache={}; if(curView==='wed'&&!WD.cur) wLoad(); }
+    autoPdfRender(); if(curView==='wed'&&!given) alRender();
+  }catch(er){}
+  finally{ AUTO.running=false; }
+}
+dataReady.then(()=>{ setTimeout(autoPdfTick,15000); setInterval(autoPdfTick,15*60*1000); });
 
 /* ---------- automatic updates ---------- */
 (function(){
