@@ -156,6 +156,7 @@ canvas.wave{display:block;width:100%;background:#0d0b0f;border:1px solid var(--l
 .w-mh{margin:16px 0 8px;font-size:15px}
 .btn.danger{border-color:#c0392b;background:linear-gradient(180deg,#a3203f,#5e0f22)}
 .role{display:inline-block;font-size:12px;font-weight:800;border-radius:99px;padding:2px 10px;margin-top:4px;white-space:nowrap}.role.main{background:linear-gradient(180deg,var(--wine2),var(--wine));color:#fff}.role.assistant{background:#2b3a55;color:#cfe0ff;border:1px solid #47618f}.role.none{border:1px dashed var(--line);color:var(--muted)}
+.mr-box{border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:22px;background:linear-gradient(160deg,#18131b,#120e14)}
 .u-tag{font-size:11px;font-weight:800;border-radius:99px;padding:1px 8px;margin-inline-start:4px}.u-tag.now{background:#a3203f;color:#fff}.u-tag.tom{background:#e8b04a;color:#1b1b1f}
 .u-rep-box{padding:8px 4px 12px}.u-todo{display:grid;gap:4px;font-size:14px}.u-todo .bad{color:#ff8fa3}.u-todo .warn{color:#f5d9a0}
 .al-auto{margin-top:10px;font-size:13.5px;line-height:1.8;border:1px solid #2a6e47;background:rgba(63,209,122,.06);border-radius:12px;padding:8px 12px}.al-auto:empty{display:none}
@@ -962,6 +963,15 @@ footer{text-align:center;color:#5d535a;font-size:12px;letter-spacing:3px;padding
         </div>
         <div class="msg" id="u-msg"></div>
         <div class="tbl-wrap hidden" id="u-tbl" style="margin-top:10px"><table><thead><tr><th>التاريخ</th><th>الفرح</th><th>المكان</th><th>البورتال</th><th>الموجود</th><th></th></tr></thead><tbody id="u-body"></tbody></table></div>
+        <div class="mr-box" id="mr-box">
+          <div class="row" style="justify-content:space-between;align-items:center">
+            <h3 style="margin:0">تقرير الشهر (PDF بالإنجليزي)</h3>
+            <div class="row" style="margin:0;align-items:center"><input type="month" id="mr-month" style="width:auto"><button class="btn primary" id="mr-pdf">اعمل PDF</button></div>
+          </div>
+          <div class="note" style="margin-top:6px">اكتب قدام كل إيفنت الفلوس اللي دفعتها فيه (نقابة، إكرامية، أو أي حاجة تانية) بالجنيه. اللي بتكتبه بيتحفظ لوحده. التقرير فيه التاريخ، والإيفنت، والمكان، وإنت كنت أساسي ولا مساعد، واللي دفعته.</div>
+          <div class="msg" id="mr-msg"></div>
+          <div class="tbl-wrap" id="mr-tbl" style="margin-top:10px"><table><thead><tr><th>التاريخ</th><th>الإيفنت</th><th>المكان</th><th>دوري</th><th>نقابة</th><th>إكرامية</th><th>حاجة تانية</th><th>ملاحظة</th></tr></thead><tbody id="mr-body"></tbody></table></div>
+        </div>
         <h3 style="margin:22px 0 8px">الملفات اللي على الجهاز</h3>
         <div class="row"><button class="btn primary" id="w-open">افتح الفولدر</button><button class="btn" id="w-change">غيّر الفولدر</button><button class="btn" id="w-refresh">حدّث</button></div>
         <div class="w-dir" id="w-dir"></div>
@@ -3929,6 +3939,7 @@ async function uReportHtml(it){
 const U={open:{}};
 function uRender(){
   const tb=$('u-body'); if(!tb) return;
+  mrRender();
   const list=allWeddings(); tb.innerHTML='';
   $('u-tbl').classList.toggle('hidden',!list.length);
   $('u-msg').className='msg';
@@ -4067,6 +4078,94 @@ $('al-diag').onclick=async()=>{
   catch(e){ msg('al-msg','مقدرتش أنسخ: '+e.message,false); }
   finally{ b.disabled=false; b.textContent=old; }
 };
+
+/* ================= monthly work report (English PDF) ================= */
+// your payments per event (union fee, tip, other) are kept in the weddings store under __pay
+const MR={};
+const mrKey=it=>(it.al?'al:'+it.al.id:'f:'+it.date);
+const money=n=>{ const v=+n||0; return v?v.toLocaleString('en-US',{maximumFractionDigits:2}):'—'; };
+function mrEvents(month){
+  const out=[];
+  for(const e of (AL.data?AL.data.events:[])) if(e.date&&e.date.slice(0,7)===month&&!/cancel|refund/i.test(e.status||'')) out.push({date:e.date,al:e,local:null});
+  for(const g of WD.list){ if(g.date.slice(0,7)!==month) continue; const m=out.find(it=>it.date===g.date&&!it.local); if(m) m.local=g; else out.push({date:g.date,al:null,local:g}); }
+  return out.sort((a,b)=>a.date.localeCompare(b.date));
+}
+function mrName(it){ const e=it.al, g=it.local, x=g&&g.xml&&WD.cache[g.xml.rel+'|'+g.xml.mtime];
+  return e?(e.name||'Event'):(x&&!x.error?x.name:'Event'); }
+async function mrRender(){
+  const mEl=$('mr-month'); if(!mEl) return;
+  const f=document.activeElement; if(f&&f.closest&&f.closest('#mr-body')) return;   // don't redraw while you type
+  if(!mEl.value) mEl.value=todayLocal().slice(0,7);
+  const store=await wStore(), pay=store.__pay||(store.__pay={});
+  const list=mrEvents(mEl.value), tb=$('mr-body'); tb.innerHTML='';
+  $('mr-tbl').classList.toggle('hidden',!list.length);
+  if(!list.length){ msg('mr-msg',AL.connected?'مفيش إيفنتات في الشهر ده.':'مفيش إيفنتات في الشهر ده. لو Audio Lab مش متربوط، اربطه عشان كل الإيفنتات تظهر.',false); return; }
+  $('mr-msg').className='msg';
+  for(const it of list){
+    const k=mrKey(it), p=pay[k]||{}, e=it.al;
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td><b class="latin">${esc(it.date)}</b></td><td class="latin">${esc(mrName(it))}</td><td class="latin">${esc(e?e.location:'')}</td><td>${e?roleBadge(e.role):'<span style="color:var(--muted)">—</span>'}</td>
+      ${['union','tip','other'].map(f=>`<td><input type="number" min="0" step="1" class="mr-in latin" data-f="${f}" value="${p[f]!=null?esc(p[f]):''}" placeholder="0" style="width:90px"></td>`).join('')}
+      <td><input type="text" class="mr-in" data-f="note" value="${esc(p.note||'')}" placeholder="مثلاً: إكرامية للأمن" style="min-width:140px"></td>`;
+    tr.querySelectorAll('.mr-in').forEach(inp=>inp.oninput=()=>{ const q=pay[k]||(pay[k]={}); const v=inp.value.trim();
+      if(inp.dataset.f==='note') q.note=v; else q[inp.dataset.f]=v===''?null:Math.max(0,+v||0);
+      q.date=it.date; clearTimeout(MR.t); MR.t=setTimeout(wSave,400); });
+    tb.appendChild(tr);
+  }
+}
+function loadLib(src,name){ return window[name]?Promise.resolve():new Promise((res,rej)=>{ const s=document.createElement('script'); s.src=src; s.onload=res; s.onerror=()=>rej(new Error('مقدرتش أحمّل '+src)); document.head.appendChild(s); }); }
+const enDate=d=>{ const x=new Date(d+'T12:00:00'); return x.toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short',year:'numeric'}); };
+const enRole=r=>({main:'Main DJ',assistant:'Assistant DJ'})[roleKey(r)]||'—';
+async function mrPdf(){
+  const month=$('mr-month').value, list=mrEvents(month);
+  if(!list.length){ msg('mr-msg','مفيش إيفنتات في الشهر ده أعمل لها تقرير.',false); return; }
+  const btn=$('mr-pdf'); btn.disabled=true; const old=btn.textContent; btn.textContent='بيجهّز الـ PDF…';
+  try{
+    await loadLib('lib/html2canvas.min.js','html2canvas'); await loadLib('lib/jspdf.umd.min.js','jspdf');
+    const store=await wStore(), pay=store.__pay||{};
+    const monthName=new Date(month+'-15T12:00:00').toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+    const rows=list.map((it,i)=>{ const p=pay[mrKey(it)]||{}, u=+p.union||0, t=+p.tip||0, o=+p.other||0;
+      return {n:i+1,date:enDate(it.date),name:mrName(it),venue:it.al?it.al.location||'—':'—',role:it.al?enRole(it.al.role):'—',type:it.al?it.al.type||'':'',u,t,o,total:u+t+o,note:p.note||''}; });
+    const T=rows.reduce((a,r)=>({u:a.u+r.u,t:a.t+r.t,o:a.o+r.o,total:a.total+r.total}),{u:0,t:0,o:0,total:0});
+    const nMain=rows.filter(r=>r.role==='Main DJ').length, nAss=rows.filter(r=>r.role==='Assistant DJ').length;
+    // the report is drawn as HTML (so Arabic names/venues show correctly), then put into an A4 PDF page by page
+    const PER=16, pages=[];
+    for(let i=0;i<rows.length;i+=PER) pages.push(rows.slice(i,i+PER));
+    const css=`*{box-sizing:border-box}div.pg{direction:ltr;text-align:left;width:1123px;height:794px;padding:42px 46px;background:#fff;color:#1b1b1f;font-family:'Segoe UI',Arial,Tahoma,sans-serif;position:relative}
+      .hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #7a1530;padding-bottom:12px;margin-bottom:16px}
+      .hd h1{margin:0;font-size:26px;color:#7a1530;letter-spacing:.5px}.hd .sub{font-size:13px;color:#555;margin-top:4px}.hd .r{text-align:right;font-size:13px;color:#555}
+      .sum{display:flex;gap:12px;margin-bottom:16px}.sum div{flex:1;border:1px solid #e5d6db;border-radius:10px;padding:10px 12px;background:#fbf6f8}.sum b{display:block;font-size:20px;color:#7a1530}.sum span{font-size:12px;color:#666}
+      table{width:100%;border-collapse:collapse;font-size:12.5px}th{background:#7a1530;color:#fff;text-align:left;padding:7px 8px;font-weight:600}td{padding:6px 8px;border-bottom:1px solid #eee;vertical-align:top}
+      tr:nth-child(even) td{background:#faf7f8}td.num,th.num{text-align:right;white-space:nowrap}tr.tot td{font-weight:700;border-top:2px solid #7a1530;background:#f4e9ed}
+      .ft{position:absolute;left:46px;right:46px;bottom:22px;display:flex;justify-content:space-between;font-size:11px;color:#888}.ar{unicode-bidi:plaintext}`;
+    const head=`<div class="hd"><div><h1>Monthly Work Report</h1><div class="sub">DJ Islam Ayman · ${esc(monthName)}</div></div><div class="r">ISLAM AYMAN STUDIO<br>Generated ${esc(new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}))}</div></div>`;
+    const sum=`<div class="sum"><div><b>${rows.length}</b><span>Events</span></div><div><b>${nMain}</b><span>Main DJ</span></div><div><b>${nAss}</b><span>Assistant DJ</span></div><div><b>${money(T.u)}</b><span>Union fees (EGP)</span></div><div><b>${money(T.t)}</b><span>Tips (EGP)</span></div><div><b>${money(T.total)}</b><span>Total paid (EGP)</span></div></div>`;
+    const thead='<tr><th>#</th><th>Date</th><th>Event</th><th>Venue</th><th>Role</th><th class="num">Union fee</th><th class="num">Tip</th><th class="num">Other</th><th>Notes</th></tr>';
+    const host=document.createElement('div'); host.style.cssText='position:fixed;left:-20000px;top:0';
+    host.innerHTML=`<style>${css}</style>`; document.body.appendChild(host);
+    const { jsPDF }=window.jspdf; const pdf=new jsPDF({orientation:'landscape',unit:'pt',format:'a4'});
+    const W=pdf.internal.pageSize.getWidth(), H=pdf.internal.pageSize.getHeight();
+    for(let pi=0;pi<pages.length;pi++){
+      const last=pi===pages.length-1;
+      const body=pages[pi].map(r=>`<tr><td>${r.n}</td><td style="white-space:nowrap">${esc(r.date)}</td><td class="ar">${esc(r.name)}${r.type?`<div style="color:#888;font-size:11px">${esc(r.type)}</div>`:''}</td><td class="ar">${esc(r.venue)}</td><td style="white-space:nowrap">${esc(r.role)}</td><td class="num">${money(r.u)}</td><td class="num">${money(r.t)}</td><td class="num">${money(r.o)}</td><td class="ar">${esc(r.note)}</td></tr>`).join('');
+      const tot=last?`<tr class="tot"><td></td><td colspan="4">Total (EGP)</td><td class="num">${money(T.u)}</td><td class="num">${money(T.t)}</td><td class="num">${money(T.o)}</td><td>${money(T.total)}</td></tr>`:'';
+      const pg=document.createElement('div'); pg.className='pg';
+      pg.innerHTML=`${pi===0?head+sum:head}<table>${thead}${body}${tot}</table><div class="ft"><span>DJ Islam Ayman — ${esc(monthName)}</span><span>Page ${pi+1} of ${pages.length}</span></div>`;
+      host.appendChild(pg);
+      const cv=await html2canvas(pg,{scale:2,backgroundColor:'#ffffff',logging:false});
+      if(pi) pdf.addPage();
+      pdf.addImage(cv.toDataURL('image/jpeg',0.92),'JPEG',0,0,W,H);
+      pg.remove();
+    }
+    host.remove();
+    const blob=pdf.output('blob');
+    const r=await saveOut(blob,`Work Report - ${monthName}.pdf`);
+    if(r){ savedMsg('mr-msg',r); logEdit('تقرير الشهر',`Work Report - ${monthName}.pdf`,rows.length+' إيفنت'); }
+  }catch(er){ msg('mr-msg','حصلت مشكلة في الـ PDF: '+er.message,false); }
+  finally{ btn.disabled=false; btn.textContent=old; }
+}
+$('mr-pdf').onclick=mrPdf;
+$('mr-month').onchange=mrRender;
 
 /* ---------- automatic updates ---------- */
 (function(){
