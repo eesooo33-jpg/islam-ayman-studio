@@ -4138,7 +4138,7 @@ async function mrPdf(){
       table{width:100%;border-collapse:collapse;font-size:12.5px}th{background:#7a1530;color:#fff;text-align:left;padding:7px 8px;font-weight:600}td{padding:6px 8px;border-bottom:1px solid #eee;vertical-align:top}
       tr:nth-child(even) td{background:#faf7f8}td.num,th.num{text-align:right;white-space:nowrap}tr.tot td{font-weight:700;border-top:2px solid #7a1530;background:#f4e9ed}
       .ft{position:absolute;left:46px;right:46px;bottom:22px;display:flex;justify-content:space-between;font-size:11px;color:#888}.ar{unicode-bidi:plaintext}`;
-    const head=`<div class="hd"><div><h1>Monthly Work Report</h1><div class="sub">DJ Islam Ayman · ${esc(monthName)}</div></div><div class="r">ISLAM AYMAN STUDIO<br>Generated ${esc(new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}))}</div></div>`;
+    const head=`<div class="hd"><div><h1>My Events</h1><div class="sub">DJ Islam Ayman · ${esc(monthName)}</div></div><div class="r">ISLAM AYMAN STUDIO<br>Generated ${esc(new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}))}</div></div>`;
     const sum=`<div class="sum"><div><b>${rows.length}</b><span>Events</span></div><div><b>${nMain}</b><span>Main DJ</span></div><div><b>${nAss}</b><span>Assistant DJ</span></div><div><b>${money(T.u)}</b><span>Union fees (EGP)</span></div><div><b>${money(T.t)}</b><span>Tips (EGP)</span></div><div><b>${money(T.total)}</b><span>Total paid (EGP)</span></div></div>`;
     const thead='<tr><th>#</th><th>Date</th><th>Event</th><th>Venue</th><th>Role</th><th class="num">Union fee</th><th class="num">Tip</th><th class="num">Other</th><th>Notes</th></tr>';
     const host=document.createElement('div'); host.style.cssText='position:fixed;left:-20000px;top:0';
@@ -4159,8 +4159,8 @@ async function mrPdf(){
     }
     host.remove();
     const blob=pdf.output('blob');
-    const r=await saveOut(blob,`Work Report - ${monthName}.pdf`);
-    if(r){ savedMsg('mr-msg',r); logEdit('تقرير الشهر',`Work Report - ${monthName}.pdf`,rows.length+' إيفنت'); }
+    const r=await saveOut(blob,`My Events - ${monthName}.pdf`);
+    if(r){ savedMsg('mr-msg',r); logEdit('تقرير الشهر',`My Events - ${monthName}.pdf`,rows.length+' إيفنت'); }
   }catch(er){ msg('mr-msg','حصلت مشكلة في الـ PDF: '+er.message,false); }
   finally{ btn.disabled=false; btn.textContent=old; }
 }
