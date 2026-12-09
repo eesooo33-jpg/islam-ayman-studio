@@ -1229,8 +1229,13 @@ function go(v){
   const from=curView, fromEl=document.getElementById('v-'+from), toEl=document.getElementById('v-'+v);
   sfx(v==='home'?'close':'open'); curView=v; if(window.sideActive) sideActive(v);
   const show=()=>{ for(const s of document.querySelectorAll('main>section')) s.classList.add('hidden'); toEl.classList.remove('hidden'); window.scrollTo({top:0}); };
-  if(v==='home'&&from!=='home'){ flyOut(fromEl,ORIG[from]).then(()=>{ if(curView==='home'){ show(); cardsIn(); } }); return; }
-  show(); if(v!=='home'){ if(from==='home') ORIG[v]=LASTPT; flyIn(toEl,ORIG[v]||LASTPT); }
+  // the icon you tapped (on the home screen or in the side bar) flies to the page title / back to its place
+  const srcGi=(LASTICON&&LASTICON.isConnected&&LASTICON.getBoundingClientRect().width)?LASTICON:(from==='home'?homeIcon(v):null);
+  const fromTitleGi=fromEl&&fromEl.querySelector('.ptitle .gi'), fromTitleRect=fromTitleGi&&fromTitleGi.getBoundingClientRect();
+  LASTICON=null;
+  if(v==='home'&&from!=='home'){ flyOut(fromEl,ORIG[from]).then(()=>{ if(curView==='home'){ show(); cardsIn(); const h=homeIcon(from); if(h&&fromTitleRect) setTimeout(()=>flyIcon(fromTitleRect,fromTitleGi,h,560),30); } }); return; }
+  const srcRect=srcGi&&srcGi.getBoundingClientRect();
+  show(); if(v!=='home'){ if(from==='home') ORIG[v]=LASTPT; flyIn(toEl,ORIG[v]||LASTPT); const dst=toEl.querySelector('.ptitle .gi'); if(srcRect&&dst) flyIcon(srcRect,srcGi,dst); }
   if(v==='search') setTimeout(()=>document.getElementById('q').focus(),50);
   if(v==='data') renderData();
   if(v==='wed'&&!WD.cur) wLoad();
@@ -4476,6 +4481,22 @@ GI.home=['#ffffff','#9aa3b2','<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/
   window.sideActive=v=>nav.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   sideActive(curView);
 })();
+
+/* ---------- the icon itself flies: from its place to the page title when opening, and back home when closing ---------- */
+let LASTICON=null;
+document.addEventListener('pointerdown',e=>{ const h=e.target.closest&&e.target.closest('#v-home .module, #side button'); LASTICON=h?h.querySelector('.gi'):null; },true);
+function homeIcon(v){ const m=[...document.querySelectorAll('#v-home .module')].find(m=>(m.getAttribute('onclick')||'').includes(`go('${v}')`)); return m&&m.querySelector('.gi'); }
+function flyIcon(fromRect,fromNode,dst,dur=620){
+  if(reduceMotion()||!fromRect||!fromNode||!dst||!document.body.animate) return;
+  const to=dst.getBoundingClientRect(); if(!to.width||!fromRect.width) return;
+  const c=fromNode.cloneNode(true); c.style.cssText=`position:fixed;left:${fromRect.left}px;top:${fromRect.top}px;width:${fromRect.width}px;height:${fromRect.height}px;margin:0;z-index:95;pointer-events:none;transform-origin:0 0`;
+  document.body.appendChild(c); dst.style.visibility='hidden';
+  const dx=to.left-fromRect.left, dy=to.top-fromRect.top, sc=to.width/fromRect.width, lift=-Math.min(80,Math.abs(dy)*.35+30);
+  c.animate([{transform:'translate(0,0) scale(1) rotate(0)'},
+             {transform:`translate(${dx*.5}px,${dy*.5+lift}px) scale(${(1+sc)/2*1.12}) rotate(-6deg)`,offset:.55},
+             {transform:`translate(${dx}px,${dy}px) scale(${sc}) rotate(0)`}],{duration:dur,easing:'cubic-bezier(.3,.7,.25,1)'})
+   .onfinish=()=>{ c.remove(); dst.style.visibility=''; dst.animate&&dst.animate([{transform:'scale(1.12)'},{transform:'scale(1)'}],{duration:220,easing:'ease-out'}); };
+}
 
 /* ---------- opening / closing like a water drop: the page grows out of the point you touched, with a ripple ---------- */
 function waterDrop(pt){ if(reduceMotion()||!pt||!document.body.animate) return; const d=document.createElement('div'); d.className='drop-ripple';
