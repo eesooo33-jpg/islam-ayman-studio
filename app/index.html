@@ -171,6 +171,21 @@ canvas.wave{display:block;width:100%;background:#0d0b0f;border:1px solid var(--l
 .al-c h4{margin:0 0 6px;font-size:14px;display:flex;justify-content:space-between;gap:6px}.al-c h4 small{color:var(--muted);font-weight:400}
 .al-c.empty{opacity:.55;border-style:dashed}.al-c ol{margin:0;padding-inline-start:20px;font-size:13px;line-height:1.7}
 .al-c li small{color:var(--muted)}.al-x{font-size:12px;margin-inline-start:4px}
+.lib-tools{align-items:center}.lib-stat{color:var(--muted);font-size:13px;margin:8px 0}
+.lib-tbl{max-height:62vh}.lib-tbl table{font-size:13.5px}.lib-tbl th[data-s]{cursor:pointer;user-select:none;white-space:nowrap}.lib-tbl th[data-s]:hover{color:#fff}
+.lib-tbl th.on{color:#f2dfe5}.lib-tbl th.on::after{content:' ▲';font-size:10px}.lib-tbl th.on.desc::after{content:' ▼'}
+.lib-tbl td{padding:5px 8px;vertical-align:middle}.lib-tbl tr.cur td{background:rgba(163,32,63,.16)}.lib-tbl tbody tr{cursor:default}.lib-tbl tbody tr:hover td{background:rgba(255,255,255,.03)}
+.lib-art{width:36px;height:36px;border-radius:6px;object-fit:cover;background:#1d1820;display:block}
+.lib-wave{width:170px;height:30px;display:block;cursor:pointer}
+.lib-bpm{font-variant-numeric:tabular-nums;font-weight:700}.lib-key{font-variant-numeric:tabular-nums}.lib-dim{color:var(--muted)}
+.lib-acts{white-space:nowrap}.lib-acts .btn{padding:4px 9px;font-size:12px}
+.lib-player{display:flex;gap:14px;align-items:stretch;border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:12px;background:linear-gradient(160deg,#18131b,#100c12);position:sticky;top:0;z-index:5}
+.lib-player img{width:96px;height:96px;border-radius:10px;object-fit:cover;background:#1d1820;flex:none}
+.lib-pmain{flex:1;min-width:0;display:grid;gap:8px}.lib-ptop{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.lib-play{width:42px;height:42px;border-radius:50%;border:1px solid var(--wine2);background:linear-gradient(180deg,var(--wine2),var(--wine));color:#fff;font-size:16px;cursor:pointer;flex:none}
+.lib-pinfo{display:grid;min-width:0;flex:1}.lib-pinfo b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lib-pinfo span{color:var(--muted);font-size:13px}
+.lib-time{color:var(--muted);font-variant-numeric:tabular-nums;font-size:13px}.lib-bigwave{direction:ltr;width:100%;height:90px;display:block;cursor:pointer;border-radius:8px;background:#0b090d}
+@media (max-width:700px){.lib-player img{display:none}}
 .nmrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 10px;font-size:14px;color:var(--muted)}.nm{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:#120f14}.nm span{padding:7px 16px;cursor:pointer;font-weight:700;color:var(--muted);user-select:none}.nm span.on{background:linear-gradient(180deg,var(--wine2),var(--wine));color:#fff}
 input.ar-name{direction:rtl;text-align:right;font-family:inherit}
 .chips{display:flex;gap:8px;flex-wrap:wrap}.chip{background:#120f14;border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:13px;color:var(--muted)}.chip b{color:var(--text);margin-inline-start:4px}
@@ -393,6 +408,9 @@ footer{text-align:center;color:#5d535a;font-size:12px;letter-spacing:3px;padding
       <div class="module" onclick="go('mash')"><span class="led"></span>
         <img class="gear" src="icons/controller.png" alt="">
         <h3>اعمل ماشاب</h3><p>حط مجموعة أغاني، والبرنامج يعمل ميجامكس بانتقالات دي جي، أو يحط صوت أغنية على مزيكا أغنية تانية.</p></div>
+      <div class="module" onclick="go('lib')"><span class="led"></span>
+        <img class="gear" src="icons/rack.png" alt="">
+        <h3>مكتبتي</h3><p>شوف أغانيك زي برامج الدي جي: النوع، والسرعة، والمقام، والويف. رتّبها وشغّلها وارفع جودتها.</p></div>
       <div class="module" onclick="go('wed')"><span class="led"></span>
         <img class="gear" src="icons/controller.png" alt="">
         <h3>أفراحي</h3><p>الأفراح الجاية من فولدر "الشغل اللي جاي": الفقرات، والأغاني الموجودة والناقصة، والفلاشة متوصلة ولا لأ.</p></div>
@@ -994,6 +1012,39 @@ footer{text-align:center;color:#5d535a;font-size:12px;letter-spacing:3px;padding
     </div>
   </section>
 
+  <!-- MY LIBRARY: see your songs like in DJ software (genre, BPM, key, waveform), sort, play, improve -->
+  <section id="v-lib" class="hidden">
+    <div class="panel">
+      <div class="ptitle"><img class="gear" src="icons/rack.png" alt=""><div><h2>مكتبتي</h2></div>
+        <button class="btn back" onclick="go('home')">رجوع</button></div>
+      <div class="row lib-tools">
+        <button class="btn primary" id="l-open">افتح فولدر الأغاني</button>
+        <input type="search" id="l-q" placeholder="دوّر باسم الأغنية أو المطرب أو النوع…" style="flex:1;min-width:200px">
+        <select id="l-sort" style="width:auto">
+          <option value="title">رتّب بالاسم</option><option value="artist">رتّب بالمطرب</option><option value="genre">رتّب بالنوع</option>
+          <option value="bpm">رتّب بالسرعة (BPM)</option><option value="key">رتّب بالمقام</option><option value="dur">رتّب بالمدة</option><option value="added">رتّب بالأحدث</option>
+        </select>
+        <button class="btn" id="l-dir" title="عكس الترتيب">↑↓</button>
+        <button class="btn" id="l-fix">ظبّط أسامي الكل</button>
+      </div>
+      <div class="lib-stat" id="l-stat"></div>
+      <div class="lib-player hidden" id="l-player">
+        <img id="l-pcover" alt="">
+        <div class="lib-pmain">
+          <div class="lib-ptop"><button class="lib-play" id="l-play" aria-label="شغّل">▶</button>
+            <div class="lib-pinfo"><b id="l-ptitle" class="latin"></b><span id="l-partist" class="latin"></span></div>
+            <div class="chips"><span class="chip">BPM <b id="l-pbpm" class="latin"></b></span><span class="chip">المقام <b id="l-pkey" class="latin"></b></span></div>
+            <span id="l-ptime" class="latin lib-time"></span></div>
+          <canvas id="l-pwave" class="lib-bigwave" height="90"></canvas>
+        </div>
+      </div>
+      <div class="tbl-wrap lib-tbl hidden" id="l-tbl"><table><thead><tr>
+        <th style="width:44px"></th><th data-s="title">الاسم</th><th data-s="artist">المطرب</th><th data-s="genre">النوع</th>
+        <th data-s="bpm">BPM</th><th data-s="key">المقام</th><th data-s="dur">المدة</th><th style="min-width:170px">الويف</th><th></th></tr></thead><tbody id="l-body"></tbody></table></div>
+      <div class="note">البرنامج بيقرا البيانات من الأغنية نفسها (الاسم، المطرب، النوع، السرعة، المقام، الكفر). ولو السرعة أو المقام مش مكتوبين فيها، بيقيسهم من الصوت. الويف والقياسات بتتحفظ، فالمرة الجاية الفولدر بيفتح أسرع. ومحدش بيلمس الأغاني الأصلية.</div>
+    </div>
+  </section>
+
   <!-- SEARCH -->
   <section id="v-search" class="hidden">
     <div class="panel">
@@ -1136,6 +1187,7 @@ function go(v){
   if(v==='search') setTimeout(()=>document.getElementById('q').focus(),50);
   if(v==='data') renderData();
   if(v==='wed'&&!WD.cur) wLoad();
+  if(from==='lib'&&v!=='lib'&&v!=='enh') lbStop();
   if(v==='new'&&!NW.items.length) nLoad();
 }
 // the welcome screen closes the same way: into a point, then the cards appear
@@ -4192,6 +4244,146 @@ async function mrPdf(){
 }
 $('mr-pdf').onclick=mrPdf;
 $('mr-month').onchange=mrRender;
+
+/* ================= مكتبتي: songs like in DJ software ================= */
+const LB={items:[],sort:'title',dir:1,q:'',cur:null,audio:new Audio(),url:null,scanRun:0};
+// cache of measured waveform / BPM / key / duration, kept in this computer's browser storage (IndexedDB)
+const LBDB={db:null};
+function lbDb(){ if(LBDB.db) return Promise.resolve(LBDB.db); return new Promise(res=>{ try{ const r=indexedDB.open('ia-library',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('t'); r.onsuccess=()=>res(LBDB.db=r.result); r.onerror=()=>res(null); }catch(e){ res(null); } }); }
+async function lbGet(k){ const db=await lbDb(); if(!db) return null; return new Promise(res=>{ try{ const q=db.transaction('t').objectStore('t').get(k); q.onsuccess=()=>res(q.result||null); q.onerror=()=>res(null); }catch(e){ res(null); } }); }
+async function lbPut(k,v){ const db=await lbDb(); if(!db) return; try{ db.transaction('t','readwrite').objectStore('t').put(v,k); }catch(e){} }
+const lbKey=it=>(it.f.path||it.f.name)+'|'+it.f.size+'|'+it.f.lastModified;
+const mmss2=s=>s?Math.floor(s/60)+':'+String(Math.round(s%60)).padStart(2,'0'):'';
+const genreClean=g=>String(g||'').replace(/^\(\d+\)\s*/,'').replace(/\s*\/\s*/g,', ').trim();
+// 3-band waveform: low / mid / high energy per column, like DJ software (our own colours)
+function lbWave(d,sr,cols=480){
+  const per=Math.max(1,Math.floor(d.length/cols)), out=new Float32Array(cols*4);
+  const aL=1-Math.exp(-2*Math.PI*200/sr), aH=1-Math.exp(-2*Math.PI*2500/sr); let l=0,h=0;
+  for(let c=0;c<cols;c++){ let pk=0,el=0,em=0,eh=0; const o=c*per;
+    for(let i=0;i<per;i++){ const x=d[o+i]||0; l+=aL*(x-l); h+=aH*(x-h); const lo=l, mid=h-l, hi=x-h;
+      el+=lo*lo; em+=mid*mid; eh+=hi*hi; const a=Math.abs(x); if(a>pk) pk=a; }
+    out[c*4]=pk; out[c*4+1]=Math.sqrt(el/per); out[c*4+2]=Math.sqrt(em/per); out[c*4+3]=Math.sqrt(eh/per); }
+  let mx=0; for(let c=0;c<cols;c++) mx=Math.max(mx,out[c*4]); if(mx) for(let i=0;i<out.length;i++) out[i]/=mx;
+  return Array.from(out,v=>Math.round(v*255));
+}
+function drawWave(cv,w,prog){
+  const dpr=window.devicePixelRatio||1, W=cv.clientWidth||cv.width, H=cv.clientHeight||cv.height;
+  if(cv.width!==Math.round(W*dpr)){ cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr); }
+  const g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
+  if(!w){ g.fillStyle='#2a2230'; g.fillRect(0,H/2-1,W,2); return; }
+  const cols=w.length/4, bw=W/cols, mid=H/2;
+  for(let c=0;c<cols;c++){
+    const pk=w[c*4]/255, lo=w[c*4+1]/255, mi=w[c*4+2]/255, hi=w[c*4+3]/255, sum=lo+mi+hi||1;
+    // low = deep wine, mid = rose, high = near white
+    const r=Math.round((lo*163+mi*230+hi*250)/sum), gg=Math.round((lo*32+mi*120+hi*240)/sum), b=Math.round((lo*63+mi*150+hi*245)/sum);
+    const played=prog!=null&&c/cols<prog;
+    g.fillStyle=`rgba(${r},${gg},${b},${played?0.45:1})`;
+    const h=Math.max(1,pk*(H/2-1)); g.fillRect(c*bw,mid-h,Math.max(1,bw-0.3),h*2);
+  }
+  if(prog!=null){ g.fillStyle='#fff'; g.fillRect(prog*W-1,0,2,H); }
+}
+async function lbOpen(){
+  if(!APP||!APP.pickFolder){ alert('الصفحة دي شغالة في برنامج الويندوز بس.'); return; }
+  const files=await pickAudioFolder('اختار فولدر الأغاني'); if(!files) return;
+  LB.items=files.map((f,i)=>({f,i,title:cleanName(f.name),artist:'',genre:'',bpm:0,key:'',cam:'',dur:0,wave:null,cover:null,added:f.lastModified||0,done:false}));
+  $('l-tbl').classList.remove('hidden'); lbRender(); lbScan();
+}
+async function lbScan(){
+  const run=++LB.scanRun, list=LB.items.slice();
+  // 1) the tags (fast)
+  for(const it of list){
+    if(run!==LB.scanRun) return;
+    try{ const bytes=new Uint8Array(await it.f.arrayBuffer());
+      if(/\.mp3$/i.test(it.f.name)){ const p=parseID3(bytes), t=p.tags;
+        if(t.TIT2) it.title=t.TIT2; if(t.TPE1) it.artist=t.TPE1; it.genre=genreClean(t.TCON);
+        const b=parseFloat(t.TBPM); if(b>=40&&b<=250) it.bpm=Math.round(b*10)/10; if(t.TKEY) it.key=t.TKEY;
+        const ap=p.frames.find(f=>f.id==='APIC'); if(ap){ const img=apicImage(ap.data); if(img) it.cover=URL.createObjectURL(img); } }
+      const c=await lbGet(lbKey(it)); if(c){ it.wave=c.wave; it.dur=c.dur; if(!it.bpm) it.bpm=c.bpm; if(!it.key) it.key=c.key; it.cam=c.cam||''; it.done=true; }
+    }catch(e){}
+    lbRow(it);
+  }
+  lbRender();
+  // 2) waveform, duration, and BPM/key if missing (slower, in the background)
+  for(const it of list){
+    if(run!==LB.scanRun) return; if(it.done) continue;
+    lbStat(`بيحلّل الأغاني… ${list.filter(x=>x.done).length+1} من ${list.length}`);
+    try{ const ab=await it.f.arrayBuffer(); const buf=await new OfflineAudioContext(1,1,11025).decodeAudioData(ab);
+      const d=buf.getChannelData(0); it.dur=buf.duration; it.wave=lbWave(d,buf.sampleRate);
+      if(!it.bpm){ let b=detectBpm(buf)||0; while(b&&b<70) b*=2; while(b>180) b/=2; it.bpm=Math.round(b*10)/10; }
+      const k=detectKey(buf); it.cam=k.camelot; if(!it.key) it.key=k.name;
+      lbPut(lbKey(it),{wave:it.wave,dur:it.dur,bpm:it.bpm,key:it.key,cam:it.cam});
+    }catch(e){}
+    it.done=true; lbRow(it);
+    await new Promise(r=>setTimeout(r,0));
+  }
+  lbStat(); if(['bpm','key','dur'].includes(LB.sort)) lbRender();
+}
+function lbStat(txt){ const n=LB.items.length, sh=lbList().length; $('l-stat').textContent=(txt?txt+' · ':'')+(n?`${sh===n?n:sh+' من '+n} أغنية`:''); }
+function lbList(){
+  const q=LB.q.trim().toLowerCase(), k=LB.sort, d=LB.dir;
+  let l=LB.items; if(q) l=l.filter(it=>(it.title+' '+it.artist+' '+it.genre+' '+it.f.name).toLowerCase().includes(q));
+  const camN=it=>{ const m=/^(\d+)([AB])$/i.exec(it.cam||''); return m?(+m[1])*2+(m[2].toUpperCase()==='B'?1:0):999; };
+  const val={title:it=>it.title,artist:it=>it.artist,genre:it=>it.genre,bpm:it=>it.bpm||9999,key:camN,dur:it=>it.dur||99999,added:it=>-it.added}[k];
+  return l.slice().sort((a,b)=>{ const x=val(a), y=val(b);
+    if(typeof x==='number') return (x-y)*d || a.title.localeCompare(b.title,'ar');
+    if(!x&&y) return 1; if(x&&!y) return -1; return String(x).localeCompare(String(y),'ar')*d; });
+}
+function lbRender(){
+  const tb=$('l-body'); tb.innerHTML='';
+  document.querySelectorAll('.lib-tbl th[data-s]').forEach(th=>{ th.classList.toggle('on',th.dataset.s===LB.sort); th.classList.toggle('desc',th.dataset.s===LB.sort&&LB.dir<0); });
+  $('l-sort').value=LB.sort;
+  for(const it of lbList()){ const tr=document.createElement('tr'); it.tr=tr; tb.appendChild(tr); lbRow(it); }
+  lbStat();
+}
+function lbRow(it){
+  const tr=it.tr; if(!tr||!tr.isConnected) return;
+  tr.className=LB.cur===it?'cur':'';
+  tr.innerHTML=`<td>${it.cover?`<img class="lib-art" src="${it.cover}" alt="">`:'<div class="lib-art"></div>'}</td>
+    <td><b class="latin">${esc(it.title)}</b></td><td class="latin">${esc(it.artist)||'<span class="lib-dim">—</span>'}</td>
+    <td class="latin">${esc(it.genre)||'<span class="lib-dim">—</span>'}</td>
+    <td class="lib-bpm latin">${it.bpm?it.bpm:'<span class="lib-dim">…</span>'}</td>
+    <td class="lib-key latin">${it.key?esc(it.key)+(it.cam?` <span class="lib-dim">${esc(it.cam)}</span>`:''):'<span class="lib-dim">…</span>'}</td>
+    <td class="latin">${mmss2(it.dur)||'<span class="lib-dim">…</span>'}</td>
+    <td><canvas class="lib-wave" width="170" height="30"></canvas></td>
+    <td class="lib-acts"><button class="btn l-pl" title="شغّل">▶</button> <button class="btn primary l-enh">ارفع الجودة</button></td>`;
+  drawWave(tr.querySelector('.lib-wave'),it.wave,null);
+  tr.querySelector('.l-pl').onclick=()=>lbPlay(it);
+  tr.querySelector('.lib-wave').onclick=()=>lbPlay(it);
+  tr.ondblclick=()=>lbPlay(it);
+  tr.querySelector('.l-enh').onclick=()=>{ lbStop(); WD.enhFrom=null; go('enh'); eLoad(it.f); };
+}
+async function lbPlay(it){
+  if(LB.cur===it){ lbToggle(); return; }
+  const prev=LB.cur; LB.cur=it; if(prev) lbRow(prev); lbRow(it);
+  try{ const ab=await it.f.arrayBuffer(); if(LB.url) URL.revokeObjectURL(LB.url);
+    LB.url=URL.createObjectURL(new Blob([ab])); LB.audio.src=LB.url; await LB.audio.play(); }catch(e){ msg('l-stat','مقدرتش أشغّل الأغنية دي: '+e.message,false); }
+  $('l-player').classList.remove('hidden');
+  $('l-ptitle').textContent=it.title; $('l-partist').textContent=it.artist||''; $('l-pbpm').textContent=it.bpm||'…'; $('l-pkey').textContent=(it.key||'…')+(it.cam?' · '+it.cam:'');
+  const img=$('l-pcover'); if(it.cover){ img.src=it.cover; img.style.visibility=''; } else { img.removeAttribute('src'); img.style.visibility='hidden'; }
+  lbTick();
+}
+function lbToggle(){ if(!LB.audio.src) return; if(LB.audio.paused) LB.audio.play(); else LB.audio.pause(); }
+function lbStop(){ try{ LB.audio.pause(); }catch(e){} }
+function lbTick(){
+  const a=LB.audio, it=LB.cur; if(!it) return;
+  const dur=a.duration||it.dur||0, p=dur?a.currentTime/dur:0;
+  drawWave($('l-pwave'),it.wave,p);
+  $('l-ptime').textContent=mmss2(a.currentTime)+' / '+mmss2(dur);
+  $('l-play').textContent=a.paused?'▶':'❚❚';
+  if(!a.paused&&curView==='lib') requestAnimationFrame(lbTick);
+}
+LB.audio.onplay=lbTick; LB.audio.onpause=lbTick; LB.audio.onended=lbTick;
+$('l-pwave').onclick=e=>{ const a=LB.audio, r=e.currentTarget.getBoundingClientRect(); if(!a.duration) return;
+  const x=e.clientX-r.left; a.currentTime=Math.max(0,Math.min(1,x/r.width))*a.duration; lbTick(); };
+$('l-play').onclick=lbToggle;
+$('l-open').onclick=lbOpen;
+$('l-q').oninput=e=>{ LB.q=e.target.value; lbRender(); };
+$('l-sort').onchange=e=>{ LB.sort=e.target.value; LB.dir=1; lbRender(); };
+$('l-dir').onclick=()=>{ LB.dir*=-1; lbRender(); };
+document.querySelectorAll('.lib-tbl th[data-s]').forEach(th=>th.onclick=()=>{ if(LB.sort===th.dataset.s) LB.dir*=-1; else { LB.sort=th.dataset.s; LB.dir=1; } lbRender(); });
+$('l-fix').onclick=async()=>{ if(!LB.items.length){ alert('افتح فولدر الأغاني الأول.'); return; } lbStop(); go('batch'); await loadBatch(LB.items.map(it=>it.f),null); };
+document.addEventListener('keydown',e=>{ if(curView==='lib'&&e.code==='Space'&&!/input|select|textarea/i.test(e.target.tagName)){ e.preventDefault(); lbToggle(); } });
 
 /* ---------- automatic updates ---------- */
 (function(){
