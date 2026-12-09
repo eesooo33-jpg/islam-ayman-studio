@@ -1,7 +1,7 @@
 {
- "version": "1.20.1",
+ "version": "1.21.0",
  "shell": 6,
- "notes": "الأيقونة بقت بتطير من مكانها لما تفتح أداة، وبترجع مكانها لما تقفلها",
+ "notes": "مكتبتي: جودة كل أغنية وعلو صوتها، الويف بيبان ضعيف للأغنية الضعيفة، ظبط الصوت يدوي أو أوتوماتيك بحد (ليمت)، نوع الأغنية، والتعلم من Rekordbox",
  "app": {
   "files": {
    "audiolab.js": "cc7871fd005b3bd1d210ca0bf38d57849589c0287148c5abfb42fe5a05921e57",
@@ -18,7 +18,7 @@
    "icons/reels.png": "66b17d8d095a0f8d0a33d15650ff9ec27d77b353ff280ddb10a593712432219e",
    "icons/sampler.png": "8cc5b7404572c8ba2cb180a9fc13454ca3d9ee47f5682bbbd76a26ef5b9c765d",
    "icons/speaker.png": "496ee096b63389fcd2dd15a09d43ce4a4b28bf6dc02196289093d8441d6b5e07",
-   "index.html": "6ad06ae0a884d9ba99f2795587fb9acb64d72d3ffbb3cd7c221aad15ce66ddbf",
+   "index.html": "7cf812863e874a6dba823fd758b01009a1f8477c666c67ec27dca68287f18eb2",
    "lame.min.js": "15d285e2587b3bdbfd18a68de6ce07cc074f7480a82c3815da2dc1c348ec6df4",
    "lib/html2canvas.min.js": "e87e550794322e574a1fda0c1549a3c70dae5a93d9113417a429016838eab8cb",
    "lib/jspdf.umd.min.js": "85ba2cc3ff858a20fa49fe6e457bec863ea40b55a9f3725e58a940e62f6f61a4"

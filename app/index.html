@@ -171,6 +171,13 @@ canvas.wave{display:block;width:100%;background:#0d0b0f;border:1px solid var(--l
 .al-c h4{margin:0 0 6px;font-size:14px;display:flex;justify-content:space-between;gap:6px}.al-c h4 small{color:var(--muted);font-weight:400}
 .al-c.empty{opacity:.55;border-style:dashed}.al-c ol{margin:0;padding-inline-start:20px;font-size:13px;line-height:1.7}
 .al-c li small{color:var(--muted)}.al-x{font-size:12px;margin-inline-start:4px}
+.qb{display:inline-grid;line-height:1.15;font-size:12px;font-weight:800;padding:3px 9px;border-radius:10px;white-space:nowrap;border:1px solid transparent;cursor:default}
+.qb small{font-size:10.5px;font-weight:600;opacity:.8}.qb.hi{color:#6ee7a8;background:rgba(16,185,129,.12);border-color:rgba(110,231,168,.3)}.qb.ok{color:#a7f3d0;background:rgba(16,185,129,.07)}
+.qb.mid{color:#fcd34d;background:rgba(245,158,11,.10);border-color:rgba(252,211,77,.25)}.qb.bad{color:#ff8fa3;background:rgba(225,29,72,.12);border-color:rgba(255,143,163,.3)}
+.lib-g{cursor:pointer;border-bottom:1px dashed rgba(255,255,255,.25)}.lib-g.sug{color:#c9b8ff;font-style:italic}
+.g-grid{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;max-height:46vh;overflow:auto}.g-grid .btn{padding:5px 12px;font-size:13px}
+.ld-box{display:grid;gap:6px;margin-top:14px;text-align:right}.ld-box label{font-size:14px;color:var(--text);margin-top:6px}.ld-box input[type=range]{width:100%;accent-color:#ff6b8f}.ld-hint{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+.rb-b{font-size:9px;font-weight:800;padding:1px 5px;border-radius:6px;background:rgba(255,255,255,.12);color:#cfe0ff;vertical-align:middle}
 .lib-tools{align-items:center}.lib-stat{color:var(--muted);font-size:13px;margin:8px 0}
 .lib-tbl{max-height:62vh}.lib-tbl table{font-size:13.5px}.lib-tbl th[data-s]{cursor:pointer;user-select:none;white-space:nowrap}.lib-tbl th[data-s]:hover{color:#fff}
 .lib-tbl th.on{color:#f2dfe5}.lib-tbl th.on::after{content:' ▲';font-size:10px}.lib-tbl th.on.desc::after{content:' ▼'}
@@ -1069,9 +1076,11 @@ body.has-side main,body.has-side footer{padding-right:96px}
         <input type="search" id="l-q" placeholder="دوّر باسم الأغنية أو المطرب أو النوع…" style="flex:1;min-width:200px">
         <select id="l-sort" style="width:auto">
           <option value="title">رتّب بالاسم</option><option value="artist">رتّب بالمطرب</option><option value="genre">رتّب بالنوع</option>
-          <option value="bpm">رتّب بالسرعة (BPM)</option><option value="key">رتّب بالمقام</option><option value="dur">رتّب بالمدة</option><option value="added">رتّب بالأحدث</option>
+          <option value="bpm">رتّب بالسرعة (BPM)</option><option value="key">رتّب بالمقام</option><option value="dur">رتّب بالمدة</option><option value="qual">رتّب بالجودة</option><option value="loud">رتّب بعلو الصوت</option><option value="added">رتّب بالأحدث</option>
         </select>
         <button class="btn" id="l-dir" title="عكس الترتيب">↑↓</button>
+        <button class="btn" id="l-rb" title="اقرا السرعة والمقام والنوع من ملف XML بتاع Rekordbox">اتعلّم من Rekordbox</button>
+        <button class="btn" id="l-loudall">ظبّط صوت الكل</button>
         <button class="btn" id="l-fix">ظبّط أسامي الكل</button>
       </div>
       <div class="lib-stat" id="l-stat"></div>
@@ -1087,7 +1096,7 @@ body.has-side main,body.has-side footer{padding-right:96px}
       </div>
       <div class="tbl-wrap lib-tbl hidden" id="l-tbl"><table><thead><tr>
         <th style="width:44px"></th><th data-s="title">الاسم</th><th data-s="artist">المطرب</th><th data-s="genre">النوع</th>
-        <th data-s="bpm">BPM</th><th data-s="key">المقام</th><th data-s="dur">المدة</th><th style="min-width:170px">الويف</th><th></th></tr></thead><tbody id="l-body"></tbody></table></div>
+        <th data-s="bpm">BPM</th><th data-s="key">المقام</th><th data-s="dur">المدة</th><th data-s="qual">الجودة</th><th data-s="loud">الصوت</th><th style="min-width:170px">الويف</th><th></th></tr></thead><tbody id="l-body"></tbody></table></div>
       <div class="note">البرنامج بيقرا البيانات من الأغنية نفسها (الاسم، المطرب، النوع، السرعة، المقام، الكفر). ولو السرعة أو المقام مش مكتوبين فيها، بيقيسهم من الصوت. الويف والقياسات بتتحفظ، فالمرة الجاية الفولدر بيفتح أسرع. ومحدش بيلمس الأغاني الأصلية.</div>
     </div>
   </section>
@@ -1685,10 +1694,11 @@ async function findArtists(){
 }
 // BPM of a playlist song: the BPM tag if it has a sensible one (from Rekordbox/Serato…), else measured from the sound
 async function songBpm(t){
+  await rbLoad(); { const r=(RB.map||{})['f:'+rbBase(t.file.name)]||(RB.map||{})['t:'+rbTA(t.oTitle,t.oArtist)]; if(r) return Math.round(r.bpm); }
   const tag=Math.round(parseFloat(t.parsed&&t.parsed.tags&&t.parsed.tags.TBPM)||0);
   if(tag>=60&&tag<=200) return tag;
   try{ const ab=await t.file.arrayBuffer(); const buf=await new OfflineAudioContext(1,1,22050).decodeAudioData(ab);
-    let b=detectBpm(buf); if(!b) return 0; while(b<70) b*=2; while(b>180) b/=2; return Math.round(b); }catch(e){ return 0; }
+    let b=detectBpm(buf); if(!b) return 0; while(b<70) b*=2; while(b>180) b/=2; return Math.round(rbFix(b)); }catch(e){ return 0; }
 }
 function bpmCol(){ const on=$('b-bpm').checked; document.querySelectorAll('.b-bpmcol').forEach(x=>x.style.display=on?'':'none'); }
 // fill the BPM column one song at a time, in the background
@@ -2674,8 +2684,8 @@ function widen(L,R,sr,amt){
   for(let i=0;i<L.length;i++){const m=(L[i]+R[i])/2,s=(L[i]-R[i])/2; lp=lp*a+s*(1-a); const s2=lp+(s-lp)*amt; L[i]=m+s2; R[i]=m-s2;}
 }
 // 4) loudness to target + peak limiter (-1 dBFS)
-function limit(chs,sr,gain){
-  const n=chs[0].length, ceil=Math.pow(10,-1.6/20),   // -1.6 dBFS leaves room for MP3 overshoot
+function limit(chs,sr,gain,ceilDb){
+  const n=chs[0].length, ceil=Math.pow(10,(ceilDb==null?-1.6:ceilDb)/20),   // -1.6 dBFS leaves room for MP3 overshoot
        _u=0, LA=Math.round(.003*sr), rel=1-Math.exp(-1/(.08*sr));
   const req=new Float32Array(n); for(let i=0;i<n;i++){let p=0;for(const d of chs){const v=Math.abs(d[i]*gain);if(v>p)p=v;} req[i]=p>ceil?ceil/p:1;}
   const m=new Float32Array(n), dq=new Int32Array(n); let h=0,t=0;      // sliding minimum over the look-ahead window
@@ -3086,12 +3096,19 @@ $('x-folder').onclick=async()=>{ if(APP&&APP.pickFolder){ const f=await pickAudi
 $('x-modes').onclick=e=>{const b=e.target.closest('.genre');if(!b)return;MX.mode=b.dataset.m;document.querySelectorAll('#x-modes .genre').forEach(x=>x.classList.toggle('on',x===b));
   $('x-barsbox').classList.toggle('hidden',MX.mode!=='mega');};
 const nearCand=(bpm,target)=>[bpm/2,bpm,bpm*2].reduce((a,c)=>Math.abs(Math.log(target/c))<Math.abs(Math.log(target/a))?c:a,bpm);
-async function masterTo(chsL,chsR,sr,target){
+async function masterTo(chsL,chsR,sr,target,ceilDb){
+  // MP3 adds a little on sharp hits, so the limiter works 1 dB under the limit you chose
+  const ceil=(ceilDb==null?-0.6:Math.min(-0.1,ceilDb))-1.0;
   const N=chsL.length, out=new AudioBuffer({length:N,numberOfChannels:2,sampleRate:sr}); out.copyToChannel(chsL,0); out.copyToChannel(chsR,1);
-  let gain=Math.pow(10,(target-await lufs(out))/20);
-  { const tmp=[chsL.slice(),chsR.slice()]; limit(tmp,sr,gain); const tb=new AudioBuffer({length:N,numberOfChannels:2,sampleRate:sr}); tb.copyToChannel(tmp[0],0); tb.copyToChannel(tmp[1],1);
-    const d=target-await lufs(tb); if(d>0.3) gain*=Math.pow(10,Math.min(4,d)/20); }
-  const chs=[chsL,chsR]; limit(chs,sr,gain); out.copyToChannel(chs[0],0); out.copyToChannel(chs[1],1); return out;
+  let gain=Math.pow(10,(target-await lufs(out))/20), extra=0;
+  // a few passes: louder until the level you asked for is reached (the limiter keeps the peaks under the limit)
+  for(let pass=0;pass<4;pass++){
+    const tmp=[chsL.slice(),chsR.slice()]; limit(tmp,sr,gain,ceil);
+    const tb=new AudioBuffer({length:N,numberOfChannels:2,sampleRate:sr}); tb.copyToChannel(tmp[0],0); tb.copyToChannel(tmp[1],1);
+    const d=target-await lufs(tb); if(d<=0.3||extra>=10) break;
+    const step=Math.min(4,d); gain*=Math.pow(10,step/20); extra+=step;
+  }
+  const chs=[chsL,chsR]; limit(chs,sr,gain,ceil); out.copyToChannel(chs[0],0); out.copyToChannel(chs[1],1); return out;
 }
 $('x-run').onclick=async()=>{
   if(MX.items.length<2) return; mxStop(); busy(true); $('x-run').disabled=true; const prog=$('x-prog'); prog.classList.add('show'); $('x-tl').textContent='';
@@ -4319,21 +4336,23 @@ function lbWave(d,sr,cols=480){
   let mx=0; for(let c=0;c<cols;c++) mx=Math.max(mx,out[c*4]); if(mx) for(let i=0;i<out.length;i++) out[i]/=mx;
   return Array.from(out,v=>Math.round(v*255));
 }
-function drawWave(cv,w,prog){
+function drawWave(cv,w,prog,qcls){
   const dpr=window.devicePixelRatio||1, W=cv.clientWidth||cv.width, H=cv.clientHeight||cv.height;
   if(cv.width!==Math.round(W*dpr)){ cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr); }
   const g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
   if(!w){ g.fillStyle='#2a2230'; g.fillRect(0,H/2-1,W,2); return; }
-  const cols=w.length/4, bw=W/cols, mid=H/2;
-  for(let c=0;c<cols;c++){
-    const pk=w[c*4]/255, lo=w[c*4+1]/255, mi=w[c*4+2]/255, hi=w[c*4+3]/255, sum=lo+mi+hi||1;
+  const weak=qcls==='bad', midq=qcls==='mid', step=weak?4:1, cols=w.length/4, bw=W/cols, mid=H/2;
+  if(qcls==='hi'||qcls==='ok'){ g.shadowColor='rgba(255,140,170,.55)'; g.shadowBlur=W>400?6:3; }
+  for(let c=0;c<cols;c+=step){
+    const pk=w[c*4]/255*(weak?.7:1), lo=w[c*4+1]/255, mi=w[c*4+2]/255, hi=w[c*4+3]/255, sum=lo+mi+hi||1;
     // low = deep wine, mid = rose, high = near white
     const r=Math.round((lo*163+mi*230+hi*250)/sum), gg=Math.round((lo*32+mi*120+hi*240)/sum), b=Math.round((lo*63+mi*150+hi*245)/sum);
     const played=prog!=null&&c/cols<prog;
-    g.fillStyle=`rgba(${r},${gg},${b},${played?0.45:1})`;
-    const h=Math.max(1,pk*(H/2-1)); g.fillRect(c*bw,mid-h,Math.max(1,bw-0.3),h*2);
+    const gray=Math.round((r+gg+b)/3), mixc=(x)=>weak?Math.round(x*.25+gray*.75):midq?Math.round(x*.7+gray*.3):x;
+    g.fillStyle=`rgba(${mixc(r)},${mixc(gg)},${mixc(b)},${(played?0.45:1)*(weak?.45:midq?.75:1)})`;
+    const h=Math.max(1,pk*(H/2-1)); g.fillRect(c*bw,mid-h,Math.max(1,bw*step-(weak?1.5:0.3)),h*2);
   }
-  if(prog!=null){ g.fillStyle='#fff'; g.fillRect(prog*W-1,0,2,H); }
+  g.shadowBlur=0; if(prog!=null){ g.fillStyle='#fff'; g.fillRect(prog*W-1,0,2,H); }
 }
 async function lbOpen(){
   if(!APP||!APP.pickFolder){ alert('الصفحة دي شغالة في برنامج الويندوز بس.'); return; }
@@ -4343,15 +4362,18 @@ async function lbOpen(){
 }
 async function lbScan(){
   const run=++LB.scanRun, list=LB.items.slice();
+  await rbLoad(); if(!LB.rbWed){ LB.rbWed=true; await rbFromWeddings(); }
   // 1) the tags (fast)
   for(const it of list){
     if(run!==LB.scanRun) return;
     try{ const bytes=new Uint8Array(await it.f.arrayBuffer());
       if(/\.mp3$/i.test(it.f.name)){ const p=parseID3(bytes), t=p.tags;
         if(t.TIT2) it.title=t.TIT2; if(t.TPE1) it.artist=t.TPE1; it.genre=genreClean(t.TCON);
-        const b=parseFloat(t.TBPM); if(b>=40&&b<=250) it.bpm=Math.round(b*10)/10; if(t.TKEY) it.key=t.TKEY;
+        const b=parseFloat(t.TBPM); if(b>=40&&b<=250){ it.bpm=Math.round(b*10)/10; it.bpmSrc='tag'; } if(t.TKEY) it.key=t.TKEY;
+        it.audioBytes=(p.audioEnd||bytes.length)-(p.audioStart||0);
         const ap=p.frames.find(f=>f.id==='APIC'); if(ap){ const img=apicImage(ap.data); if(img) it.cover=URL.createObjectURL(img); } }
-      const c=await lbGet(lbKey(it)); if(c){ it.wave=c.wave; it.dur=c.dur; if(!it.bpm) it.bpm=c.bpm; if(!it.key) it.key=c.key; it.cam=c.cam||''; it.done=true; }
+      { const r=rbFind(it); if(r){ it.bpm=Math.round(r.bpm*10)/10; it.bpmSrc='rb'; if(r.key){ it.key=r.key; it.cam=''; } if(r.genre&&!it.genre) it.genre=r.genre; } }
+      const c=await lbGet(lbKey(it)); if(c){ it.genreUser=c.genreUser||''; it.bpmDet=c.bpmDet||0; if(c.wave){ it.wave=c.wave; it.dur=c.dur; if(!it.bpm){ it.bpm=rbFix(c.bpmDet||c.bpm); it.bpmSrc='det'; } if(!it.key) it.key=c.key; if(it.bpmSrc!=='rb') it.cam=c.cam||''; it.lufs=c.lufs; it.peak=c.peak; it.kbps=c.kbps; it.fake=c.fake; it.gSug=c.gSug||''; it.done=c.v===2; } }
     }catch(e){}
     lbRow(it);
   }
@@ -4362,21 +4384,28 @@ async function lbScan(){
     lbStat(`بيحلّل الأغاني… ${list.filter(x=>x.done).length+1} من ${list.length}`);
     try{ const ab=await it.f.arrayBuffer(); const buf=await new OfflineAudioContext(1,1,11025).decodeAudioData(ab);
       const d=buf.getChannelData(0); it.dur=buf.duration; it.wave=lbWave(d,buf.sampleRate);
-      if(!it.bpm){ let b=detectBpm(buf)||0; while(b&&b<70) b*=2; while(b>180) b/=2; it.bpm=Math.round(b*10)/10; }
-      const k=detectKey(buf); it.cam=k.camelot; if(!it.key) it.key=k.name;
-      lbPut(lbKey(it),{wave:it.wave,dur:it.dur,bpm:it.bpm,key:it.key,cam:it.cam});
+      { let b=detectBpm(buf)||0; while(b&&b<70) b*=2; while(b>180) b/=2; it.bpmDet=Math.round(b*10)/10; if(!it.bpm){ it.bpm=rbFix(it.bpmDet); it.bpmSrc='det'; } }
+      const k=detectKey(buf); if(!it.key){ it.key=k.name; it.cam=k.camelot; }
+      it.kbps=Math.round((it.audioBytes||it.f.size)*8/Math.max(1,it.dur)/1000);
+      let pk=0; for(let i=0;i<d.length;i++){ const a=Math.abs(d[i]); if(a>pk) pk=a; } it.peak=20*Math.log10(pk||1e-9);
+      try{ it.lufs=await lufs(buf); }catch(e){ it.lufs=null; }
+      it.gSug=rhythmGenre(buf,it.bpm);
+      if(/\.mp3$/i.test(it.f.name)&&it.kbps>=250) it.fake=await fakeHiQ(it.f);
+      lbPut(lbKey(it),{v:2,bpmDet:it.bpmDet,wave:it.wave,dur:it.dur,bpm:it.bpm,key:it.key,cam:it.cam,kbps:it.kbps,peak:it.peak,lufs:it.lufs,gSug:it.gSug,fake:!!it.fake,genreUser:it.genreUser||''});
     }catch(e){}
     it.done=true; lbRow(it);
     await new Promise(r=>setTimeout(r,0));
   }
-  lbStat(); if(['bpm','key','dur'].includes(LB.sort)) lbRender();
+  if(Object.keys(RB.map||{}).length) await rbApplyAll(); lbStat(); if(['bpm','key','dur'].includes(LB.sort)) lbRender();
 }
 function lbStat(txt){ const n=LB.items.length, sh=lbList().length; $('l-stat').textContent=(txt?txt+' · ':'')+(n?`${sh===n?n:sh+' من '+n} أغنية`:''); }
+const gOf=it=>it.genreUser||it.genre||it.gSug||'';
 function lbList(){
   const q=LB.q.trim().toLowerCase(), k=LB.sort, d=LB.dir;
-  let l=LB.items; if(q) l=l.filter(it=>(it.title+' '+it.artist+' '+it.genre+' '+it.f.name).toLowerCase().includes(q));
+  let l=LB.items; if(q) l=l.filter(it=>(it.title+' '+it.artist+' '+gOf(it)+' '+it.f.name).toLowerCase().includes(q));
   const camN=it=>{ const m=/^(\d+)([AB])$/i.exec(it.cam||''); return m?(+m[1])*2+(m[2].toUpperCase()==='B'?1:0):999; };
-  const val={title:it=>it.title,artist:it=>it.artist,genre:it=>it.genre,bpm:it=>it.bpm||9999,key:camN,dur:it=>it.dur||99999,added:it=>-it.added}[k];
+  const qn=it=>{ const q=qualityOf(it); return q?{hi:4,ok:3,mid:2,bad:1}[q.cls]*1000+(it.kbps||0):9e9; };
+  const val={qual:it=>-qn(it),loud:it=>it.lufs==null?9e9:-it.lufs,title:it=>it.title,artist:it=>it.artist,genre:it=>gOf(it),bpm:it=>it.bpm||9999,key:camN,dur:it=>it.dur||99999,added:it=>-it.added}[k];
   return l.slice().sort((a,b)=>{ const x=val(a), y=val(b);
     if(typeof x==='number') return (x-y)*d || a.title.localeCompare(b.title,'ar');
     if(!x&&y) return 1; if(x&&!y) return -1; return String(x).localeCompare(String(y),'ar')*d; });
@@ -4393,14 +4422,16 @@ function lbRow(it){
   tr.className=LB.cur===it?'cur':'';
   tr.innerHTML=`<td>${it.cover?`<img class="lib-art" src="${it.cover}" alt="">`:'<div class="lib-art"></div>'}</td>
     <td><b class="latin">${esc(it.title)}</b></td><td class="latin">${esc(it.artist)||'<span class="lib-dim">—</span>'}</td>
-    <td class="latin">${esc(it.genre)||'<span class="lib-dim">—</span>'}</td>
-    <td class="lib-bpm latin">${it.bpm?it.bpm:'<span class="lib-dim">…</span>'}</td>
+    <td><span class="lib-g latin ${!it.genreUser&&!it.genre&&it.gSug?'sug':''}" title="${!it.genreUser&&!it.genre&&it.gSug?'تقدير البرنامج من الإيقاع. دوس عشان تغيّره':'دوس عشان تغيّر النوع'}">${esc(gOf(it))?(!it.genreUser&&!it.genre&&it.gSug?'≈ ':'')+esc(gOf(it)):'<span class="lib-dim">'+(it.done?'حدد':'…')+'</span>'}</span></td>
+    <td class="lib-bpm latin" title="${it.bpmSrc==='rb'?'من Rekordbox':it.bpmSrc==='tag'?'مكتوبة في الأغنية':'البرنامج قاسها'}">${it.bpm?it.bpm:'<span class="lib-dim">…</span>'}${it.bpmSrc==='rb'?' <span class="rb-b">RB</span>':''}</td>
     <td class="lib-key latin">${it.key?esc(it.key)+(it.cam?` <span class="lib-dim">${esc(it.cam)}</span>`:''):'<span class="lib-dim">…</span>'}</td>
-    <td class="latin">${mmss2(it.dur)||'<span class="lib-dim">…</span>'}</td>
+    <td class="latin">${mmss2(it.dur)||'<span class="lib-dim">…</span>'}</td><td>${badge(qualityOf(it))}</td><td>${badge(loudOf(it))}</td>
     <td><canvas class="lib-wave" width="170" height="30"></canvas></td>
-    <td class="lib-acts"><button class="btn l-pl" title="شغّل">▶</button> <button class="btn primary l-enh">ارفع الجودة</button></td>`;
-  drawWave(tr.querySelector('.lib-wave'),it.wave,null);
+    <td class="lib-acts"><button class="btn l-pl" title="شغّل">▶</button> <button class="btn l-loud">ظبّط الصوت</button> <button class="btn primary l-enh">ارفع الجودة</button></td>`;
+  drawWave(tr.querySelector('.lib-wave'),it.wave,null,(qualityOf(it)||{}).cls);
   tr.querySelector('.l-pl').onclick=()=>lbPlay(it);
+  tr.querySelector('.l-loud').onclick=()=>lbLoud(it);
+  tr.querySelector('.lib-g').onclick=()=>{ LB.genreFor=it; lbGenre(it); };
   tr.querySelector('.lib-wave').onclick=()=>lbPlay(it);
   tr.ondblclick=()=>lbPlay(it);
   tr.querySelector('.l-enh').onclick=()=>{ lbStop(); WD.enhFrom=null; go('enh'); eLoad(it.f); };
@@ -4420,7 +4451,7 @@ function lbStop(){ try{ LB.audio.pause(); }catch(e){} }
 function lbTick(){
   const a=LB.audio, it=LB.cur; if(!it) return;
   const dur=a.duration||it.dur||0, p=dur?a.currentTime/dur:0;
-  drawWave($('l-pwave'),it.wave,p);
+  drawWave($('l-pwave'),it.wave,p,(qualityOf(it)||{}).cls);
   $('l-ptime').textContent=mmss2(a.currentTime)+' / '+mmss2(dur);
   $('l-play').textContent=a.paused?'▶':'❚❚';
   if(!a.paused&&curView==='lib') requestAnimationFrame(lbTick);
@@ -4430,6 +4461,8 @@ $('l-pwave').onclick=e=>{ const a=LB.audio, r=e.currentTarget.getBoundingClientR
   const x=e.clientX-r.left; a.currentTime=Math.max(0,Math.min(1,x/r.width))*a.duration; lbTick(); };
 $('l-play').onclick=lbToggle;
 $('l-open').onclick=lbOpen;
+$('l-loudall').onclick=()=>lbLoudAll();
+$('l-rb').onclick=()=>rbImport();
 $('l-q').oninput=e=>{ LB.q=e.target.value; lbRender(); };
 $('l-sort').onchange=e=>{ LB.sort=e.target.value; LB.dir=1; lbRender(); };
 $('l-dir').onclick=()=>{ LB.dir*=-1; lbRender(); };
@@ -4509,6 +4542,187 @@ function flyIn(el,pt){ if(!el.animate||reduceMotion()) return; const at=clipAt(e
 function flyOut(el,pt){ return new Promise(res=>{ if(!el.animate||reduceMotion()) return res(); const at=clipAt(el,pt); el.style.transformOrigin=originOf(el,pt); waterDrop(pt);
   const a=el.animate([{clipPath:`circle(160% at ${at})`,transform:'scale(1)',filter:'blur(0)',opacity:1},{clipPath:`circle(0px at ${at})`,transform:'scale(.94)',filter:'blur(10px)',opacity:.4}],
     {duration:440,easing:'cubic-bezier(.55,0,.75,.3)',fill:'forwards'}); a.onfinish=()=>{ res(); a.cancel(); }; }); }
+
+/* ================= مكتبتي: quality, loudness and genre for every song ================= */
+const LIB_GENRES=['مقسوم','شعبي','مهرجانات','بلدي','عربي بوب','رومانسي','خليجي','دبكة','Pop','Dance','House','Deep House','Afro House','Tech House','Techno','Melodic Techno',
+  'Progressive House','EDM','Nu Disco','Reggaeton','Latin','Merengue','Bachata','Salsa','Moombahton','Dancehall','Afrobeats','Amapiano','Hip-Hop','Trap','R&B','Rock',
+  'Drum & Bass','Dubstep','Oldies','Instrumental'];
+// estimate the genre from the RHYTHM (where the kick and the claps/teks fall in the bar) + the speed. An estimate, not a fact.
+function rhythmGenre(buf,bpm){
+  try{
+    if(!bpm) return '';
+    const d=buf.getChannelData(0), sr=buf.sampleRate, hop=Math.max(32,Math.round(sr*.006)), n=Math.floor(d.length/hop);
+    const aL=1-Math.exp(-2*Math.PI*150/sr), aH=1-Math.exp(-2*Math.PI*2500/sr); let l=0,h=0;
+    const eL=new Float32Array(n), eH=new Float32Array(n);
+    for(let f=0;f<n;f++){ let sl=0,sh=0; for(let i=f*hop;i<(f+1)*hop;i++){ const x=d[i]; l+=aL*(x-l); h+=aH*(x-h); sl+=l*l; const hi=x-h; sh+=hi*hi; } eL[f]=Math.sqrt(sl/hop); eH[f]=Math.sqrt(sh/hop); }
+    const on=e=>{ const o=new Float32Array(n); for(let f=1;f<n;f++) o[f]=Math.max(0,e[f]-e[f-1]); return o; };
+    const oL=on(eL), oH=on(eH);
+    const beat=60/bpm, slot=beat/4, ph=(typeof beatPhase==='function'?beatPhase(buf,bpm):0)||0;
+    const L=new Float64Array(16), H=new Float64Array(16), C=new Float64Array(16), T3=[0,0];
+    for(let t=ph,k=0;t<buf.duration-slot;t+=slot,k++){ const f=Math.round(t*sr/hop); if(f>=n) break;
+      let a=0,b=0; for(let j=-1;j<=1;j++){ const g=f+j; if(g>0&&g<n){ a=Math.max(a,oL[g]); b=Math.max(b,oH[g]); } }
+      L[k%16]+=a; H[k%16]+=b; C[k%16]++; }
+    // triplet (6/8) feel: onsets at 1/3 of a beat vs 1/4
+    for(let t=ph;t<buf.duration-beat;t+=beat){ for(const [q,ix] of [[1/3,0],[2/3,0],[1/4,1],[3/4,1]]){ const f=Math.round((t+q*beat)*sr/hop); if(f<n) T3[ix]+=oH[f]+oL[f]; } }
+    for(let i=0;i<16;i++){ L[i]/=C[i]||1; H[i]/=C[i]||1; }
+    // put the strongest kick at the start of the bar
+    let rot=0,best=-1; for(const r of [0,4,8,12]){ if(L[r]>best){ best=L[r]; rot=r; } }
+    const Lr=[...Array(16)].map((_,i)=>L[(i+rot)%16]), Hr=[...Array(16)].map((_,i)=>H[(i+rot)%16]);
+    const mx=a=>Math.max(...a)||1, Ln=Lr.map(v=>v/mx(Lr)), Hn=Hr.map(v=>v/mx(Hr));
+    const avg=(a,ix)=>ix.reduce((s,i)=>s+a[i],0)/ix.length, other=ix=>[...Array(16).keys()].filter(i=>!ix.includes(i));
+    const beats=[0,4,8,12], fourFloor=avg(Ln,beats)/(avg(Ln,other(beats))+.05), even=Math.min(...beats.map(i=>Ln[i]))/(Math.max(...beats.map(i=>Ln[i]))+1e-6);
+    const dem=[3,6,11,14], dembow=avg(Hn,dem)/(avg(Hn,other(dem))+.05);
+    const maqsum=(Ln[0]+Ln[8])/2/((Ln[4]+Ln[12])/2+.12) , tek=avg(Hn,[2,6,12])/(avg(Hn,[4,10,14])+.1);
+    const halfTime=Hn[8]/(avg(Hn,[0,4,12])+.1), busy=Hn.filter(v=>v>.45).length/16, triplet=T3[0]/(T3[1]+1e-6);
+    const b=bpm;
+    if(dembow>1.6&&b>=84&&b<=118&&dembow>maqsum) return b<=104?'Reggaeton':'Moombahton';
+    if(fourFloor>2.2&&even>.55){ if(b>=132) return 'Techno'; if(b>=126) return 'Tech House'; if(b>=116) return busy>.55?'Afro House':'House'; if(b>=100) return 'Nu Disco'; return 'Deep House'; }
+    if(dembow>1.6&&b>=84&&b<=118) return b<=104?'Reggaeton':'Moombahton';
+    if(maqsum>1.5&&tek>1.15&&b>=85&&b<=160) return b>=125&&busy>.5?'مهرجانات':'مقسوم';
+    if(triplet>1.9) return 'خليجي';
+    if(halfTime>1.8&&(b>=130||b<=80)) return 'Trap';
+    if(b<82&&busy<.35) return 'رومانسي';
+    if(b>=82&&b<100&&halfTime>1.3) return 'Hip-Hop';
+    return 'Pop';
+  }catch(e){ return ''; }
+}
+// is a "320" MP3 really 320, or blown up from a low-quality one? (nothing above ~16 kHz = it came from a weak file)
+async function fakeHiQ(f){
+  try{ const ab=await f.arrayBuffer(); const buf=await new OfflineAudioContext(1,1,44100).decodeAudioData(ab); const d=buf.getChannelData(0), N=4096, fft=makeFFT(N);
+    const re=new Float64Array(N), im=new Float64Array(N); let hi=0,mid=0; const fr=Math.min(24,Math.floor(d.length/N/2));
+    for(let k=0;k<fr;k++){ const o=Math.floor((k+1)*d.length/(fr+2)); for(let i=0;i<N;i++){ re[i]=(d[o+i]||0)*(0.5-0.5*Math.cos(2*Math.PI*i/N)); im[i]=0; } fft(re,im);
+      for(let b=1;b<N/2;b++){ const hz=b*44100/N, m=re[b]*re[b]+im[b]*im[b]; if(hz>=10000&&hz<14000) mid+=m; else if(hz>=16500&&hz<19500) hi+=m; } }
+    return mid>0&&hi/mid<3e-3; }catch(e){ return false; }
+}
+function qualityOf(it){
+  const ext=(it.f.name.match(/\.(\w+)$/)||[])[1]||''; if(/wav|flac|aif/i.test(ext)) return {cls:'hi',t:'عالية جدًا',sub:ext.toUpperCase()};
+  const k=it.kbps||0; if(!k) return null;
+  if(it.fake) return {cls:'bad',t:'ضعيفة (متكبّرة)',sub:k+' kbps',tip:'مكتوب عليها '+k+' بس أصلها ملف ضعيف اتكبّر'};
+  if(k>=300) return {cls:'hi',t:'عالية',sub:k+' kbps'}; if(k>=224) return {cls:'ok',t:'كويسة',sub:k+' kbps'}; if(k>=160) return {cls:'mid',t:'متوسطة',sub:k+' kbps'};
+  return {cls:'bad',t:'ضعيفة',sub:k+' kbps'};
+}
+function loudOf(it){
+  const v=it.lufs; if(v==null||!isFinite(v)) return null; const s=v.toFixed(1)+' LUFS';
+  if(it.peak>-0.15&&v>-7) return {cls:'bad',t:'عالي ومكسّر',sub:s};
+  if(v<-16) return {cls:'bad',t:'واطي',sub:s}; if(v<-11) return {cls:'mid',t:'أوطى شوية',sub:s}; if(v<=-6.5) return {cls:'hi',t:'مظبوط',sub:s}; return {cls:'mid',t:'عالي',sub:s};
+}
+const badge=q=>q?`<span class="qb ${q.cls}" title="${esc(q.tip||'')}">${esc(q.t)}<small class="latin">${esc(q.sub)}</small></span>`:'<span class="lib-dim">…</span>';
+// volume: AUTOMATIC (-9 LUFS, limit -1 dB) or MANUAL (your loudness + your limit). Saved as new 320 MP3s; originals untouched.
+function loudDialog(title,sub){
+  return new Promise(res=>{
+    const st=SETTINGS.loudMan||{t:-9,c:-1};
+    const html=`${sub}<div class="ld-box">
+      <label>علو الصوت المطلوب <b id="ld-tv" class="latin">${st.t} LUFS</b></label><input type="range" id="ld-t" min="-16" max="-5" step="0.5" value="${st.t}">
+      <div class="ld-hint"><span>أوطى</span><span>أعلى</span></div>
+      <label>الحد (ليمت): الصوت مش هيعدّي <b id="ld-cv" class="latin">${st.c} dB</b></label><input type="range" id="ld-c" min="-3" max="-0.1" step="0.1" value="${st.c}">
+      <div class="ld-hint"><span>أمان أكتر</span><span>أقرب للآخر</span></div></div>`;
+    askChoice(title,html,[{value:'auto',primary:true,label:'أوتوماتيك<small>البرنامج يظبطها لوحده: -9 LUFS، وحد -1 dB، من غير تكسير.</small>'},
+      {value:'man',label:'يدوي بالإعدادات اللي فوق'},{value:null,label:'إلغاء'}]).then(v=>{
+        if(v==='auto') return res({t:-9,c:-1});
+        if(v==='man'){ const r={t:+MR_LD.t,c:+MR_LD.c}; SETTINGS.loudMan=r; saveSettings(); return res(r); }
+        res(null); });
+    MR_LD.t=st.t; MR_LD.c=st.c;
+    setTimeout(()=>{ const t=$('ld-t'), c=$('ld-c'); if(!t) return;
+      t.oninput=()=>{ MR_LD.t=t.value; $('ld-tv').textContent=t.value+' LUFS'; }; c.oninput=()=>{ MR_LD.c=c.value; $('ld-cv').textContent=c.value+' dB'; }; },0);
+  });
+}
+const MR_LD={t:-9,c:-1};
+async function loudFix(it,opt,saveDir){
+  const bytes=new Uint8Array(await it.f.arrayBuffer()), isMp3=/\.mp3$/i.test(it.f.name), parsed=isMp3?parseID3(bytes):null;
+  const buf=await new OfflineAudioContext(2,1,44100).decodeAudioData(bytes.buffer.slice(0));
+  const L=buf.getChannelData(0).slice(), R=(buf.numberOfChannels>1?buf.getChannelData(1):buf.getChannelData(0)).slice();
+  const out=await masterTo(L,R,buf.sampleRate,opt.t,opt.c);
+  const mp3=await encodeMp3(out,()=>{});
+  const tag=parsed&&parsed.frames.length?id3Only(parsed.frames):[];
+  const blob=new Blob([...tag,...mp3],{type:'audio/mpeg'}), name=it.f.name.replace(/\.[^.]+$/,'')+' (صوت مظبوط).mp3';
+  if(saveDir){ await APP.writeFile(saveDir,name,new Uint8Array(await blob.arrayBuffer())); return {name}; }
+  return await saveOut(blob,name);
+}
+async function lbLoud(it){
+  const cur=it.lufs!=null?it.lufs.toFixed(1):'؟';
+  const opt=await loudDialog('ظبّط صوت الأغنية',`<b class="latin">${esc(it.title)}</b><br>صوتها دلوقتي: <b class="latin">${cur} LUFS</b>. الأغاني الجاهزة للدي جي غالبًا حوالين <b class="latin">-9 LUFS</b>.`);
+  if(!opt) return; busy(true); lbStat('بيظبّط الصوت…');
+  try{ const r=await loudFix(it,opt); if(r){ lbStat('✓ اتحفظت: '+(r.path||r.name)); logEdit('ظبّط صوت أغنية',it.f.name,'→ '+opt.t+' LUFS · حد '+opt.c+' dB'); } else lbStat(); }
+  catch(e){ lbStat('حصلت مشكلة: '+e.message); }
+  busy(false);
+}
+// all the songs at once (only the ones that need it, or all of them)
+async function lbLoudAll(){
+  if(!LB.items.length){ alert('افتح فولدر الأغاني الأول.'); return; }
+  const need=LB.items.filter(it=>{ const q=loudOf(it); return q&&q.cls!=='hi'; });
+  const which=await askChoice('ظبّط صوت الأغاني',`${need.length} أغنية من ${LB.items.length} صوتها مش مظبوط (واطي أو عالي أو مكسّر).`,[
+    {value:'need',primary:true,label:`اللي محتاجة بس (${need.length})`},{value:'all',label:`كل الأغاني (${LB.items.length})`},{value:null,label:'إلغاء'}]);
+  if(!which) return; const list=which==='all'?LB.items.slice():need; if(!list.length) return;
+  const opt=await loudDialog('إعدادات الصوت','هتتطبق على كل الأغاني اللي اخترتها.'); if(!opt) return;
+  const dir=await APP.pickFolder('تحفظ الأغاني المظبوطة فين؟ (الأصلية مش هتتغير)'); if(!dir) return;
+  busy(true); let ok=0;
+  for(let i=0;i<list.length;i++){ lbStat(`بيظبّط الصوت ${i+1} من ${list.length}…`); try{ await loudFix(list[i],opt,dir); ok++; }catch(e){} }
+  busy(false); lbStat(`✓ ${ok} أغنية اتظبط صوتها واتحفظت في: ${dir}`); logEdit('ظبّط صوت أغاني',ok+' أغنية','→ '+opt.t+' LUFS · حد '+opt.c+' dB');
+}
+// choose / correct the genre yourself (saved, and used for sorting)
+async function lbGenre(it){
+  const cur=it.genre||it.gSug||'';
+  const v=await askChoice('نوع الأغنية',`<b class="latin">${esc(it.title)}</b>${it.gSug?`<br>البرنامج شايفها: <b>${esc(it.gSug)}</b> (من الإيقاع والسرعة، تقدير)`:''}<div class="g-grid">${LIB_GENRES.map(g=>`<button class="btn g-pick ${g===cur?'primary':''}" data-g="${esc(g)}">${esc(g)}</button>`).join('')}</div>`,[{value:null,label:'إلغاء'}]);
+  void v;
+}
+document.addEventListener('click',async e=>{ const b=e.target.closest&&e.target.closest('.g-pick'); if(!b) return;
+  const it=LB.genreFor; const bg=b.closest('.ask-bg'); if(bg) bg.remove(); if(!it) return;
+  it.genreUser=b.dataset.g; const c=await lbGet(lbKey(it))||{}; c.genreUser=it.genreUser; lbPut(lbKey(it),c); lbRow(it); if(LB.sort==='genre') lbRender(); });
+
+/* ================= learn from Rekordbox: its BPM / key / genre for your songs, and how to correct the program's own BPM ================= */
+const RB={map:null,rules:null};
+const rbBase=p=>String(p||'').split(/[\\/]/).pop().toLowerCase().replace(/\.[^.]+$/,'').trim();
+const rbTA=(t,a)=>(String(t||'')+'|'+String(a||'')).toLowerCase().replace(/\s+/g,' ').trim();
+function rbParse(text){
+  const doc=new DOMParser().parseFromString(text,'application/xml');
+  if(doc.getElementsByTagName('parsererror').length||!doc.getElementsByTagName('DJ_PLAYLISTS').length) throw new Error('الملف ده مش ملف XML من Rekordbox');
+  const out={}; let n=0; const coll=doc.getElementsByTagName('COLLECTION')[0];
+  for(const t of (coll?coll.children:[])){ if(t.tagName!=='TRACK') continue;
+    const a=k=>t.getAttribute(k)||'', bpm=+a('AverageBpm'); if(!(bpm>0)) continue;
+    const rec={bpm:Math.round(bpm*100)/100,key:a('Tonality'),genre:a('Genre')};
+    const b=rbBase(locToPath(a('Location'))); if(b) out['f:'+b]=rec;
+    const ta=rbTA(a('Name'),a('Artist')); if(ta!=='|') out['t:'+ta]=rec; n++; }
+  return {map:out,n};
+}
+async function rbLoad(){ if(RB.map) return RB.map; const c=await lbGet('__rb'); RB.map=(c&&c.map)||{}; RB.rules=(c&&c.rules)||{}; return RB.map; }
+async function rbSave(){ await lbPut('__rb',{map:RB.map,rules:RB.rules}); }
+function rbFind(it){ const m=RB.map||{}; return m['f:'+rbBase(it.f.name)]||m['t:'+rbTA(it.title,it.artist)]||null; }
+// what Rekordbox teaches about the program's own BPM: in which speed range the program lands on double / half
+const RB_BUCKETS=[[0,80],[80,100],[100,115],[115,135],[135,170],[170,999]];
+function rbLearn(pairs){
+  const rules={};
+  RB_BUCKETS.forEach(([lo,hi],i)=>{ const p=pairs.filter(x=>x.det>=lo&&x.det<hi); if(p.length<3) return;
+    const cnt={1:0,2:0,.5:0}; for(const x of p){ const r=x.rb/x.det; if(Math.abs(r-1)<.04) cnt[1]++; else if(Math.abs(r-2)<.08) cnt[2]++; else if(Math.abs(r-.5)<.02) cnt[.5]++; }
+    const best=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0]; if(best[0]!=='1'&&best[1]>=p.length*.6) rules[i]=+best[0]; });
+  return rules;
+}
+function rbFix(det){ if(!det||!RB.rules) return det; const i=RB_BUCKETS.findIndex(([lo,hi])=>det>=lo&&det<hi); const f=RB.rules[i]; return f?Math.round(det*f*10)/10:det; }
+async function rbImportText(text,label){
+  const {map,n}=rbParse(text); await rbLoad(); Object.assign(RB.map,map); await rbSave(); return n;
+}
+// your Rekordbox export, or the wedding XMLs already in the "الشغل اللي جاي" folder
+async function rbImport(){
+  const inp=Object.assign(document.createElement('input'),{type:'file',accept:'.xml,application/xml,text/xml'});
+  inp.onchange=async()=>{ const f=inp.files[0]; if(!f) return;
+    try{ const n=await rbImportText(await f.text(),f.name); lbStat(`✓ اتعلّمت من Rekordbox: ${n} أغنية`); await rbApplyAll(); }
+    catch(e){ msg('l-stat','مقدرتش أقرا الملف: '+e.message,false); } };
+  inp.click();
+}
+async function rbFromWeddings(){
+  if(!APP||!APP.wed) return 0; let n=0;
+  try{ const r=await APP.wed.list(); for(const f of (r.files||[])) if(/\.xml$/i.test(f.name)){ try{ n+=await rbImportText(await APP.wed.read(f.rel),f.name); }catch(e){} } }catch(e){}
+  return n;
+}
+// put Rekordbox's values on the songs on screen, learn the BPM corrections, and fix the program's own BPM for the rest
+async function rbApplyAll(){
+  await rbLoad(); const pairs=[];
+  for(const it of LB.items){ const r=rbFind(it);
+    if(r){ it.bpm=Math.round(r.bpm*10)/10; it.bpmSrc='rb'; if(r.key){ it.key=r.key; it.cam=''; } if(r.genre&&!it.genre) it.genre=r.genre; if(it.bpmDet) pairs.push({det:it.bpmDet,rb:r.bpm}); }
+  }
+  if(pairs.length>=3){ RB.rules=rbLearn(pairs); await rbSave(); }
+  for(const it of LB.items) if(it.bpmSrc!=='rb'&&it.bpmSrc!=='tag'&&it.bpmDet) it.bpm=rbFix(it.bpmDet);
+  lbRender();
+}
 
 /* ---------- automatic updates ---------- */
 (function(){
