@@ -20,7 +20,7 @@
     .lang-btn:hover{background:rgba(255,255,255,.14)}
     html[dir=ltr] #side{right:auto;left:12px}
     html[dir=ltr] body.has-side main,html[dir=ltr] body.has-side footer{padding-right:22px;padding-left:96px}
-    @media (min-width:1100px){html[dir=ltr] body.has-side main,html[dir=ltr] body.has-side footer{padding-left:262px;padding-right:22px}html[dir=ltr] #side button{text-align:left}}
+    @media (min-width:821px){html[dir=ltr] body.has-side main,html[dir=ltr] body.has-side footer{padding-left:96px;padding-right:22px}html[dir=ltr] #side button{text-align:left}}
     @media (max-width:820px){html[dir=ltr] #side{left:10px;right:10px}html[dir=ltr] body.has-side main{padding-left:22px}}
     html[dir=ltr] .ask-btns .btn{text-align:left} html[dir=ltr] .module{text-align:center}
     html[dir=ltr] .hero-sub{direction:ltr;text-align:center} html[dir=ltr] .ld-box{direction:ltr;text-align:left}`;

@@ -317,14 +317,17 @@ body.has-side main,body.has-side footer{padding-right:96px}
 
 /* every tool lives in the side bar (icon + name); the home screen is just the welcome */
 #side button span{display:none}
-@media (min-width:1100px){
-  #side{width:232px;align-items:stretch;padding:12px 10px;gap:4px}
-  #side button{display:flex;align-items:center;gap:12px;padding:6px 8px;text-align:right;color:var(--text);font:600 14px/1.2 inherit;border-radius:14px}
-  #side button span{display:inline;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (min-width:821px){
+  /* icons only; the names slide out while the mouse is on the bar, and hide again when it leaves */
+  #side{width:70px;align-items:stretch;padding:12px 10px;gap:4px;transition:width .28s cubic-bezier(.2,.8,.2,1),box-shadow .28s;overflow-x:hidden}
+  #side button{display:flex;align-items:center;gap:12px;padding:6px 6px;text-align:right;color:var(--text);font:600 14px/1.2 inherit;border-radius:14px;width:100%}
+  #side button span{display:inline;white-space:nowrap;overflow:hidden;opacity:0;max-width:0;transition:opacity .18s,max-width .28s}
   #side .gi{width:38px;height:38px;border-radius:11px;flex:none}
+  #side:hover{width:236px;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+  #side:hover button span{opacity:1;max-width:170px;transition:opacity .25s .08s,max-width .28s}
   #side button:hover{background:rgba(255,255,255,.07)}
-  body.has-side main,body.has-side footer{padding-right:262px}
   #side-tip{display:none}
+  body.has-side main,body.has-side footer{padding-right:96px}
 }
 body.has-side #v-home .grid{display:none}
 body.has-side #v-home .hero{margin-top:12vh}
@@ -4766,6 +4769,8 @@ async function rbApplyAll(){
   APP.update.on(render);
   APP.update.state().then(st=>{if(st.status==='ready'||st.status==='downloading')render(st);});
   ver.onclick=()=>{manual=true;APP.update.check().then(render);};
+  // don't stay stuck after a failed download: look again every 15 minutes (the program itself only retries every 4 hours)
+  setInterval(()=>{ APP.update.state().then(st=>{ if(st.status!=='downloading'&&st.status!=='ready') APP.update.check().then(render); }); },15*60*1000);
 })();
 </script>
 <script src="i18n-en.js"></script>
