@@ -457,6 +457,7 @@ footer{text-align:center;color:#5d535a;font-size:12px;letter-spacing:3px;padding
         <button class="btn primary" id="b-pick">اختار فولدر الأغاني</button>
         <label class="chk" style="margin:0"><input type="checkbox" id="b-cover" data-keep checked> حط الكفر</label>
         <label class="chk" style="margin:0"><input type="checkbox" id="b-showtitle" data-keep> اسم الأغنية على الكفر</label>
+        <label class="chk" style="margin:0"><input type="checkbox" id="b-bpm" data-keep> حط السرعة (BPM) جنب الاسم</label>
         <span id="b-count" style="color:var(--muted);font-size:14px"></span>
       </div>
       <div class="nmrow">اكتب الأسماء: <div class="nm"><span data-v="franco">فرانكو (إنجليزي)</span><span data-v="arabic">بالعربي</span></div><span class="nmhint"></span></div>
@@ -464,7 +465,7 @@ footer{text-align:center;color:#5d535a;font-size:12px;letter-spacing:3px;padding
       <div id="b-wedwarn" class="w-warn hidden"></div>
       <div id="b-area" class="hidden">
         <div class="tbl-wrap"><table>
-          <thead><tr><th style="width:30px"><input type="checkbox" id="b-all" checked></th><th>الاسم الأصلي</th><th>اسم الأغنية <span class="mlbl">(فرانكو)</span></th><th>المطرب <span class="mlbl">(فرانكو)</span></th><th>الحالة</th></tr></thead>
+          <thead><tr><th style="width:30px"><input type="checkbox" id="b-all" checked></th><th>الاسم الأصلي</th><th>اسم الأغنية <span class="mlbl">(فرانكو)</span></th><th>المطرب <span class="mlbl">(فرانكو)</span></th><th class="b-bpmcol">BPM</th><th>الحالة</th></tr></thead>
           <tbody id="b-body"></tbody></table></div>
         <div class="progress" id="b-prog"><i></i></div>
         <div class="row" style="margin-top:16px"><button class="btn primary" id="b-run">ظبّط كل الأغاني</button></div>
@@ -1327,12 +1328,13 @@ function apicFrame(jpg){
   const mime=enc8.encode('image/jpeg');const d=new Uint8Array(1+mime.length+1+1+1+jpg.length);
   let o=0;d[o++]=0;d.set(mime,o);o+=mime.length;d[o++]=0;d[o++]=3;d[o++]=0;d.set(jpg,o);return frame('APIC',d);
 }
-function buildMp3(bytes, parsed, {title,artist,album,cover}){
-  const drop=new Set(['TIT2','TPE1']); if(album) drop.add('TALB'); if(cover) drop.add('APIC');
+function buildMp3(bytes, parsed, {title,artist,album,cover,bpm}){
+  const drop=new Set(['TIT2','TPE1']); if(album) drop.add('TALB'); if(cover) drop.add('APIC'); if(bpm) drop.add('TBPM');
   const parts=[];
   if(title) parts.push(textFrame('TIT2',title));
   if(artist) parts.push(textFrame('TPE1',artist));
   if(album) parts.push(textFrame('TALB',album));
+  if(bpm) parts.push(textFrame('TBPM',String(bpm)));
   for(const f of parsed.frames) if(!drop.has(f.id)) parts.push(frame(f.id,f.data));
   if(cover) parts.push(apicFrame(cover));
   const pad=2048, fl=parts.reduce((a,b)=>a+b.length,0);
@@ -1356,7 +1358,9 @@ async function readTrack(file){
 }
 const JUNK_ARTIST=/^\s*$|unknown|مجهول|غير معروف|various|www\.|\.(com|net|org)\b|mp3|download|تحميل/i;
 // English file names stay English (just cleaned); Arabic ones become "Artist - Title" in Franco
-const outName = t => t.keepName ? safeFile(cleanName(t.file.name))+t.ext : safeFile((t.artist? t.artist+' - ':'') + (t.title||'Track')) + t.ext;
+const BPM_IN_NAME=/\s*[(\[]\s*\d{2,3}(?:\.\d+)?\s*bpm\s*[)\]]|\s*-?\s*\b\d{2,3}\s*bpm\b/gi;
+const outName = t => { const base=(t.keepName ? cleanName(t.file.name) : (t.artist? t.artist+' - ':'') + (t.title||'Track')).replace(BPM_IN_NAME,'').trim();
+  return safeFile(base + (t.addBpm&&t.bpm ? ` (${t.bpm} BPM)` : '')) + t.ext; };
 function apicImage(d){
   try{
     let o=1; while(d[o]!==0) o++; const mime=dec8.decode(d.subarray(1,o))||'image/jpeg'; o+=2; // mime, \0, picture type
@@ -1451,7 +1455,7 @@ async function pickAudioFolder(title){ const dir=await APP.pickFolder(title); if
 async function processTrack(t,opts){
   if(!t.isMp3) return new Blob([t.bytes],{type:t.file.type||'application/octet-stream'});
   const cover = (opts.cover && !t.hasCover) ? await coverJpeg(opts.showTitle? t.title : '') : null;
-  return buildMp3(t.bytes,t.parsed,{title:t.title,artist:t.artist,album:t.album,cover});
+  return buildMp3(t.bytes,t.parsed,{title:t.title,artist:t.artist,album:t.album,cover,bpm:t.addBpm?t.bpm:0});
 }
 
 /* ================= Single track ================= */
@@ -1549,13 +1553,13 @@ async function loadBatch(files,dir,wedding){
     const t=await readTrack(f); t.bytes=null; B.items.push(t);
     const tr=document.createElement('tr'); tr.dataset.i=i;
     tr.innerHTML=`<td><input type="checkbox" class="b-c" checked></td><td class="o" title="${esc(f.name)}">${esc(f.name)}</td>
-      <td><input type="text" class="${nameMode()==='arabic'?'ar-name':'latin'} b-t" value="${esc(t.title)}"></td><td><input type="text" class="${nameMode()==='arabic'?'ar-name':'latin'} b-a" value="${esc(t.artist)}"></td>
+      <td><input type="text" class="${nameMode()==='arabic'?'ar-name':'latin'} b-t" value="${esc(t.title)}"></td><td><input type="text" class="${nameMode()==='arabic'?'ar-name':'latin'} b-a" value="${esc(t.artist)}"></td><td class="b-bpmcol"><input type="number" min="40" max="250" class="latin b-bpm" style="width:72px" placeholder="…"></td>
       <td class="st">${!t.isMp3?'اسم بس':t.hasCover?'جاهزة · كفر أصلي':'جاهزة'}</td>`;
     tb.appendChild(tr);
   }
   const L=learnFromNames(B.items);
   setNameMode(nameMode());      // rewrite every name using what was just learned
-  findArtists();
+  findArtists(); bpmCol(); if($('b-bpm').checked) findBpms();
   $('b-count').textContent=`${files.length} أغنية`+(L.songs?` · اتعلمت طريقة كتابتك من ${L.songs} أغنية`+(L.words?` (${L.words} كلمة جديدة)`:''):'');
   $('b-area').classList.toggle('hidden',!files.length); $('b-msg').className='msg';
   if(!files.length) $('b-count').textContent='مفيش أغاني في الفولدر ده';
@@ -1575,6 +1579,27 @@ async function findArtists(){
     await new Promise(r=>setTimeout(r,3100));
   }
 }
+// BPM of a playlist song: the BPM tag if it has a sensible one (from Rekordbox/Serato…), else measured from the sound
+async function songBpm(t){
+  const tag=Math.round(parseFloat(t.parsed&&t.parsed.tags&&t.parsed.tags.TBPM)||0);
+  if(tag>=60&&tag<=200) return tag;
+  try{ const ab=await t.file.arrayBuffer(); const buf=await new OfflineAudioContext(1,1,22050).decodeAudioData(ab);
+    let b=detectBpm(buf); if(!b) return 0; while(b<70) b*=2; while(b>180) b/=2; return Math.round(b); }catch(e){ return 0; }
+}
+function bpmCol(){ const on=$('b-bpm').checked; document.querySelectorAll('.b-bpmcol').forEach(x=>x.style.display=on?'':'none'); }
+// fill the BPM column one song at a time, in the background
+async function findBpms(){
+  const run=B;
+  for(let i=0;i<run.items.length;i++){
+    if(run!==B||!$('b-bpm').checked) return;
+    const inp=document.querySelector(`#b-body tr[data-i="${i}"] .b-bpm`); if(!inp||inp.value) continue;
+    inp.placeholder='بيقيس…';
+    const t=run.items[i], b=await songBpm(t);
+    if(run!==B) return; if(!inp.value&&b){ inp.value=b; t.bpm=b; } inp.placeholder=b?'':'؟';
+  }
+}
+dataReady.then(bpmCol);
+$('b-bpm').addEventListener('change',()=>{ bpmCol(); if($('b-bpm').checked&&B.items.length) findBpms(); });
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 /* ---------- names in Arabic letters: the words are written as they sound, NOT translated ----------
@@ -1800,6 +1825,7 @@ $('b-run').onclick=async()=>{
   for(let k=0;k<rows.length;k++){
     const r=rows[k], t=B.items[+r.dataset.i], st=r.querySelector('.st');
     t.title=r.querySelector('.b-t').value.trim(); t.artist=r.querySelector('.b-a').value.trim();
+    t.addBpm=$('b-bpm').checked; if(t.addBpm){ t.title=t.title.replace(BPM_IN_NAME,'').trim()||t.title; const v=Math.round(+r.querySelector('.b-bpm').value||0); if(!v){ st.textContent='بيقيس السرعة…'; t.bpm=await songBpm(t); r.querySelector('.b-bpm').value=t.bpm||''; } else t.bpm=v; }
     learnFranco(t.oTitle,t.title); learnFranco(t.oArtist,t.artist);
     st.textContent='شغّال…';
     try{
