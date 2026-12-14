@@ -359,6 +359,8 @@ ipcMain.handle('open-daw', (e, id, folder) => {
   if (folder && fs.existsSync(folder)) shell.openPath(folder);
   return true;
 });
+// Reel Lab section (its Python engine runs in the background while Studio is open; see reellab.js)
+require('./reellab.js').register(ipcMain, dialog, () => win);
 ipcMain.handle('open-folder', (e, p) => { if (typeof p === 'string' && fs.existsSync(p)) shell.openPath(p); });
 ipcMain.handle('separate', async (e, L, R) => {
   const { separate } = require('./separate.js');

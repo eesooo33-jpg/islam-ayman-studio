@@ -25,6 +25,7 @@
       "yt-preload.js",
       "separate.js",
       "updater.js",
+      "reellab.js",
       "app/**",
       "build/icon.png"
     ],
