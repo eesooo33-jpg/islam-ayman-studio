@@ -93,7 +93,24 @@ function importData(fromDir) {
   return { ok: true, dst, restart: wasRunning };
 }
 
+// Reel Lab's list of sections for Studio's side bar: GET /studio-nav.json →
+//   [{ "id": "reels", "label": "الريلز", "label_en": "Reels", "path": "/reels", "icon": "reels" }, …]
+// Only paths on Reel Lab's own address are accepted. If Reel Lab doesn't have the list yet, Studio shows one "Reel Lab" icon.
+const ICONS = ['home', 'reels', 'publish', 'schedule', 'stories', 'analytics', 'accounts', 'library', 'templates', 'ideas', 'captions', 'music', 'inbox', 'settings'];
+async function nav() {
+  try {
+    const r = await net.fetch(URL + 'studio-nav.json', { cache: 'no-store', signal: AbortSignal.timeout(2500) });
+    if (!r.ok) return { ok: false, code: 'none' };
+    const j = await r.json(); if (!Array.isArray(j)) return { ok: false, code: 'bad' };
+    const items = j.slice(0, 30).map(x => ({ id: String(x.id || '').slice(0, 40), label: String(x.label || x.id || '').slice(0, 60), label_en: String(x.label_en || '').slice(0, 60),
+      path: String(x.path || '/'), icon: ICONS.includes(x.icon) ? x.icon : 'home' }))
+      .filter(x => x.id && /^\/(?!\/)/.test(x.path) && !/^\/\\/.test(x.path));
+    return { ok: true, items };
+  } catch (e) { return { ok: false, code: 'none' }; }
+}
+
 function register(ipcMain, dialog, getWin) {
+  ipcMain.handle('rl-nav', () => nav());
   ipcMain.handle('rl-status', () => status());
   ipcMain.handle('rl-pick', async () => {
     const r = await dialog.showOpenDialog(getWin(), { title: 'اختار فولدر Reel Lab (اللي فيه main.py)', properties: ['openDirectory'] });
@@ -107,4 +124,4 @@ function register(ipcMain, dialog, getWin) {
   app.on('before-quit', stop);
 }
 
-module.exports = { register, status, start, stop, URL, PORT, HOST };
+module.exports = { register, status, start, stop, nav, URL, PORT, HOST };

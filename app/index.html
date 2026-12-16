@@ -339,6 +339,27 @@ main{max-width:none!important}
 main>section:not(#v-home)>.panel{min-height:calc(100vh - 150px);display:flex;flex-direction:column}
 .lib-tbl{max-height:calc(100vh - 330px)!important}
 .tbl-wrap{max-height:none}
+
+/* two interfaces: the switch at the top, and Reel Lab's own side bar */
+#mode-sw{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(16px);z-index:5}
+#mode-sw button{border:0;background:none;color:var(--muted);font:700 14px/1 inherit;padding:9px 18px;border-radius:999px;cursor:pointer;white-space:nowrap;transition:background .2s,color .2s}
+#mode-sw button.on{color:#fff;background:linear-gradient(135deg,#ff6b8f,#c42a52 55%,#6a3bd1);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 18px rgba(196,42,82,.35)}
+#mode-sw button[data-m=reel].on{background:linear-gradient(135deg,#d8b4fe,#9333ea 55%,#4c1d95)}
+@media (max-width:900px){#mode-sw{position:static;transform:none;margin:0 auto}}
+#rside{position:fixed;right:12px;top:86px;bottom:14px;width:70px;display:none;flex-direction:column;gap:4px;align-items:stretch;padding:12px 10px;z-index:30;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;
+  background:rgba(255,255,255,.04);backdrop-filter:blur(22px) saturate(150%);border:1px solid rgba(255,255,255,.10);border-radius:26px;box-shadow:0 20px 50px rgba(0,0,0,.35);transition:width .28s cubic-bezier(.2,.8,.2,1)}
+#rside button{display:flex;align-items:center;gap:12px;padding:6px;background:none;border:0;cursor:pointer;color:var(--text);font:600 14px/1.2 inherit;border-radius:14px;width:100%;text-align:right;flex:none}
+#rside button span{white-space:nowrap;overflow:hidden;opacity:0;max-width:0;transition:opacity .18s,max-width .28s}
+#rside .gi{width:38px;height:38px;border-radius:11px;margin:0;flex:none}#rside .gi::before{border-radius:10px 10px 50% 50%/10px 10px 12px 12px}#rside .gi i{width:4px;height:4px}
+#rside:hover:not(.shut){width:236px}#rside:hover:not(.shut) button span{opacity:1;max-width:170px}
+#rside button:hover{background:rgba(255,255,255,.07)}#rside button.on{background:rgba(255,255,255,.10);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+body.mode-reel #side{display:none!important}body.mode-reel #rside{display:flex}
+body.mode-reel #v-reel .ptitle{display:none}
+body.mode-reel #v-reel .rl-frame{min-height:calc(100vh - 140px);margin-top:0}
+body.mode-reel #v-reel>.panel{padding:12px}
+body.mode-reel #rl-setup{display:none}body.mode-reel #rl-setup.rl-setup-open,body.mode-reel #rl-setup:has(+ .rl-frame.hidden){display:block}
+html[dir=ltr] #rside{right:auto;left:12px} html[dir=ltr] #rside button{text-align:left}
+@media (max-width:820px){#rside{top:auto;bottom:10px;right:10px;left:10px;width:auto;height:64px;flex-direction:row;padding:0 10px;overflow-x:auto}#rside button span{display:none}}
 </style>
 </head>
 <body>
@@ -1296,7 +1317,8 @@ function go(v){
   if(v==='search') setTimeout(()=>document.getElementById('q').focus(),50);
   if(v==='data') renderData();
   if(v==='wed'&&!WD.cur) wLoad();
-  if(v==='reel') rlInit();
+  if(v==='reel'){ if(MODE.cur!=='reel'){ setMode('reel'); return; } rlInit(); }
+  if(v!=='reel'&&MODE.cur==='reel') setMode('studio',true);
   if(from==='lib'&&v!=='lib'&&v!=='enh') lbStop();
   if(v==='new'&&!NW.items.length) nLoad();
 }
@@ -4559,7 +4581,7 @@ function rlShow(st){
 }
 async function rlInit(){
   if(!APP||!APP.reellab){ msg('rl-msg','القسم ده شغّال في برنامج الويندوز بس.',false); return; }
-  const st=await APP.reellab.status(); rlShow(st);
+  const st=await APP.reellab.status(); rlShow(st); if(st.running&&!MODE.nav) rlLoadNav();
   if(!st.running&&st.linked&&!RL.busy) rlStart();
   else if(!st.linked) msg('rl-msg','لسه ما اخترتش فولدر Reel Lab. دوس "اختار فولدر Reel Lab".',false);
 }
@@ -4567,7 +4589,7 @@ async function rlStart(){
   if(RL.busy) return; RL.busy=true; msg('rl-msg','بيشغّل Reel Lab…',true);
   try{
     const r=await APP.reellab.start();
-    if(r.ok){ $('rl-msg').className='msg'; }
+    if(r.ok){ $('rl-msg').className='msg'; rlLoadNav(); }
     else msg('rl-msg',{nolink:'اختار فولدر Reel Lab الأول.',nopython:'مش لاقي Python على الجهاز. سطّب Python 3 أو اعمل venv جوه فولدر Reel Lab.',
       nostart:'Reel Lab ما اشتغلش. آخر رسايل: '+((r.log||[]).join(' ').slice(-300))}[r.code]||('مشكلة: '+r.code),false);
   }finally{ RL.busy=false; rlShow(await APP.reellab.status()); }
@@ -4584,6 +4606,7 @@ $('rl-import').onclick=async()=>{
   if(r.ok){ $('rl-frame').setAttribute('src','about:blank'); await rlStart(); }
   msg('rl-msg',r.ok?'✓ البيانات اتنسخت في: '+r.dst:r.code==='notempty'?'فولدر بيانات Reel Lab في Studio فيه بيانات بالفعل، فما نسختش فوقها.':'مش لاقي فولدر data جوه فولدر Reel Lab.',!!r.ok); };
 applyGlassIcons();
+dataReady.then(()=>{ if(modeGet()==='reel') setMode('reel'); else setMode('studio',true); });
 
 /* ---------- side bar ---------- */
 GI.home=['#ffffff','#9aa3b2','<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>'];
@@ -4618,6 +4641,72 @@ function flyIcon(fromRect,fromNode,dst,dur=620){
              {transform:`translate(${dx*.5}px,${dy*.5+lift}px) scale(${(1+sc)/2*1.12}) rotate(-6deg)`,offset:.55},
              {transform:`translate(${dx}px,${dy}px) scale(${sc}) rotate(0)`}],{duration:dur,easing:'cubic-bezier(.3,.7,.25,1)'})
    .onfinish=()=>{ c.remove(); dst.style.visibility=''; dst.animate&&dst.animate([{transform:'scale(1.12)'},{transform:'scale(1)'}],{duration:220,easing:'ease-out'}); };
+}
+
+/* ================= two interfaces: "إسلام أيمن ستوديو" and "ريل لاب" (switch at the top) ================= */
+// icons for Reel Lab's sections, in the same glass style (Reel Lab only says which one each section uses)
+Object.assign(GI,{
+  rl_home:['#d8b4fe','#7e22ce','<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>'],
+  rl_reels:['#f0abfc','#a21caf','<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M8 4l2.5 5M14 4l2.5 5"/><path d="M10 12.5v5l4.5-2.5z"/>'],
+  rl_publish:['#93c5fd','#1d4ed8','<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>'],
+  rl_schedule:['#fcd34d','#b45309','<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M12 13v3l2 1"/>'],
+  rl_stories:['#fda4af','#e11d48','<circle cx="12" cy="12" r="9" stroke-dasharray="4 2.5"/><circle cx="12" cy="12" r="4.5"/>'],
+  rl_analytics:['#6ee7b7','#047857','<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'],
+  rl_accounts:['#a5b4fc','#4338ca','<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 14.5a5 5 0 0 1 6 5.5"/>'],
+  rl_library:['#fdba74','#c2410c','<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>'],
+  rl_templates:['#67e8f9','#0e7490','<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 9v12"/>'],
+  rl_ideas:['#fde68a','#ca8a04','<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>'],
+  rl_captions:['#cbd5e1','#475569','<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M7 12h4M13 12h4M7 15.5h7"/>'],
+  rl_music:['#f9a8d4','#be185d','<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'],
+  rl_inbox:['#bae6fd','#0369a1','<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/>'],
+  rl_settings:['#e5e7eb','#6b7280','<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'],
+  rl_link:['#e9d5ff','#6d28d9','<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>']
+});
+const MODE={cur:'studio',nav:null,base:'http://127.0.0.1:8765/',page:null};
+function modeGet(){ try{ return localStorage.getItem('ia_mode')==='reel'?'reel':'studio'; }catch(e){ return 'studio'; } }
+function modeSave(m){ try{ localStorage.setItem('ia_mode',m); }catch(e){} }
+// the switch in the header
+(function modeSwitch(){
+  const h=document.querySelector('header'); if(!h) return;
+  const sw=document.createElement('div'); sw.id='mode-sw'; sw.setAttribute('role','tablist');
+  sw.innerHTML='<button type="button" data-m="studio" role="tab">إسلام أيمن ستوديو</button><button type="button" data-m="reel" role="tab">ريل لاب</button>';
+  sw.querySelectorAll('button').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
+  h.appendChild(sw);
+})();
+// Reel Lab's own side bar: its sections (from Reel Lab) + Studio's "link Reel Lab" page
+function rlNavItems(){
+  const it=(MODE.nav&&MODE.nav.length)?MODE.nav:[{id:'home',label:'ريل لاب',path:'/',icon:'home'}];
+  return [...it,{id:'__link',label:'ربط Reel Lab بالبرنامج',path:null,icon:'link'}];
+}
+function rlSideBuild(){
+  let nav=$('rside'); if(!nav){ nav=document.createElement('nav'); nav.id='rside'; nav.className='side-like'; nav.setAttribute('aria-label','Reel Lab'); document.body.appendChild(nav);
+    nav.addEventListener('mouseleave',()=>nav.classList.remove('shut')); }
+  nav.innerHTML='';
+  for(const x of rlNavItems()){ const key='rl_'+(x.id==='__link'?'link':x.icon);
+    const b=document.createElement('button'); b.type='button'; b.dataset.id=x.id; const lab=(window.LANG&&window.LANG.cur==='en'&&x.label_en)?x.label_en:x.label; b.setAttribute('aria-label',lab);
+    const g=glassIcon(key)||glassIcon('rl_home'); b.appendChild(g); const sp=document.createElement('span'); sp.textContent=lab; if(/[A-Za-z]/.test(lab)&&!/[؀-ۿ]/.test(lab)) sp.className='latin'; b.appendChild(sp);
+    b.onclick=()=>{ nav.classList.add('shut'); rlOpenPage(x); };
+    nav.appendChild(b); }
+  rlSideActive();
+}
+function rlSideActive(){ const nav=$('rside'); if(!nav) return; nav.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.id===(MODE.page||'')));}
+// open one of Reel Lab's sections inside Studio (its own page, with ?embed=studio so it can hide its own menu)
+function rlOpenPage(x){
+  MODE.page=x.id; rlSideActive();
+  const showSetup=x.id==='__link';
+  $('rl-setup').classList.toggle('rl-setup-open',showSetup);
+  if(showSetup){ rlInit(); return; }
+  const fr=$('rl-frame'); if(fr.classList.contains('hidden')){ rlInit(); return; }
+  const u=new URL(x.path||'/',MODE.base); u.searchParams.set('embed','studio'); if(window.LANG&&window.LANG.cur==='en') u.searchParams.set('lang','en');
+  fr.setAttribute('src',u.href);
+}
+async function rlLoadNav(){ if(!APP||!APP.reellab||!APP.reellab.nav) return; const r=await APP.reellab.nav(); MODE.nav=r.ok?r.items:null; if(MODE.cur==='reel') rlSideBuild(); }
+function setMode(m,first){
+  MODE.cur=m; modeSave(m);
+  document.body.classList.toggle('mode-reel',m==='reel'); document.body.classList.toggle('mode-studio',m!=='reel');
+  document.querySelectorAll('#mode-sw button').forEach(b=>{ b.classList.toggle('on',b.dataset.m===m); b.setAttribute('aria-selected',b.dataset.m===m); });
+  if(m==='reel'){ rlSideBuild(); if(curView!=='reel') go('reel'); else rlInit(); }
+  else if(curView==='reel'&&!first) go('home');
 }
 
 /* ---------- opening / closing like a water drop: the page grows out of the point you touched, with a ripple ---------- */

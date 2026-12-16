@@ -37,7 +37,7 @@ contextBridge.exposeInMainWorld('djApp', {
   audiolab: { status: () => ipcRenderer.invoke('al-status'), login: () => ipcRenderer.invoke('al-login'), logout: () => ipcRenderer.invoke('al-logout'),
     events: () => ipcRenderer.invoke('al-events'), selections: (id) => ipcRenderer.invoke('al-selections', id), pdf: (id, date, overwrite) => ipcRenderer.invoke('al-pdf', id, date, overwrite) },
   reellab: { status: () => ipcRenderer.invoke('rl-status'), pick: () => ipcRenderer.invoke('rl-pick'), start: () => ipcRenderer.invoke('rl-start'),
-    stop: () => ipcRenderer.invoke('rl-stop'), importData: () => ipcRenderer.invoke('rl-import') },
+    stop: () => ipcRenderer.invoke('rl-stop'), importData: () => ipcRenderer.invoke('rl-import'), nav: () => ipcRenderer.invoke('rl-nav') },
   appVersion: () => ipcRenderer.invoke('app-version'),
   update: { state: () => ipcRenderer.invoke('update-state'), check: () => ipcRenderer.invoke('update-check'), apply: () => ipcRenderer.invoke('update-apply'),
     on: (cb) => ipcRenderer.on('update-state', (e, d) => cb(d)) },
