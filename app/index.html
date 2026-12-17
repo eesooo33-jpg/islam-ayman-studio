@@ -342,7 +342,7 @@ main>section:not(#v-home)>.panel{min-height:calc(100vh - 150px);display:flex;fle
 
 /* two interfaces: the switch at the top, and Reel Lab's own side bar */
 #mode-sw{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(16px);z-index:5}
-#mode-sw button{border:0;background:none;color:var(--muted);font:700 14px/1 inherit;padding:9px 18px;border-radius:999px;cursor:pointer;white-space:nowrap;transition:background .2s,color .2s}
+#mode-sw button{border:0;background:none;color:var(--muted);font:700 14px/1 inherit;letter-spacing:.02em;direction:ltr;padding:9px 18px;border-radius:999px;cursor:pointer;white-space:nowrap;transition:background .2s,color .2s}
 #mode-sw button.on{color:#fff;background:linear-gradient(135deg,#ff6b8f,#c42a52 55%,#6a3bd1);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 18px rgba(196,42,82,.35)}
 #mode-sw button[data-m=reel].on{background:linear-gradient(135deg,#d8b4fe,#9333ea 55%,#4c1d95)}
 @media (max-width:900px){#mode-sw{position:static;transform:none;margin:0 auto}}
@@ -4705,13 +4705,13 @@ function modeSave(m){ try{ localStorage.setItem('ia_mode',m); }catch(e){} }
 (function modeSwitch(){
   const h=document.querySelector('header'); if(!h) return;
   const sw=document.createElement('div'); sw.id='mode-sw'; sw.setAttribute('role','tablist');
-  sw.innerHTML='<button type="button" data-m="studio" role="tab">إسلام أيمن ستوديو</button><button type="button" data-m="reel" role="tab">ريل لاب</button>';
+  sw.innerHTML='<button type="button" data-m="studio" role="tab" class="latin">Islam Ayman Studio</button><button type="button" data-m="reel" role="tab" class="latin">Reel Lab</button>';
   sw.querySelectorAll('button').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
   h.appendChild(sw);
 })();
 // Reel Lab's own side bar: its sections (from Reel Lab) + Studio's "link Reel Lab" page
 function rlNavItems(){
-  const it=(MODE.nav&&MODE.nav.length)?MODE.nav:[{id:'home',label:'ريل لاب',path:'/',icon:'home'}];
+  const it=(MODE.nav&&MODE.nav.length)?MODE.nav:[{id:'home',label:'Reel Lab',path:'/',icon:'home'}];
   return [...it,{id:'__link',label:'ربط Reel Lab بالبرنامج',path:null,icon:'link'}];
 }
 function rlSideBuild(){
