@@ -4618,6 +4618,7 @@ async function rlInit(){
     return;
   }
   const st=await APP.reellab.status(); rlShow(st); if(st.running&&!MODE.nav) rlLoadNav();
+  if(st.running&&MODE.page!=='__link') $('rl-setup').classList.remove('rl-setup-open');
   if(!st.running&&st.linked&&!RL.busy) rlStart();
   else if(!st.linked) msg('rl-msg','لسه ما اخترتش فولدر Reel Lab. دوس "اختار فولدر Reel Lab".',false);
 }
@@ -4625,7 +4626,7 @@ async function rlStart(){
   if(RL.busy) return; RL.busy=true; msg('rl-msg','بيشغّل Reel Lab…',true);
   try{
     const r=await APP.reellab.start();
-    if(r.ok){ $('rl-msg').className='msg'; rlLoadNav(); }
+    if(r.ok){ $('rl-msg').className='msg'; rlLoadNav(); $('rl-setup').classList.remove('rl-setup-open'); if(MODE.page==='__link') MODE.page=null; rlSideActive(); }
     else msg('rl-msg',{nolink:'اختار فولدر Reel Lab الأول.',nopython:'مش لاقي Python على الجهاز. سطّب Python 3 أو اعمل venv جوه فولدر Reel Lab.',
       nostart:'Reel Lab ما اشتغلش. آخر رسايل: '+((r.log||[]).join(' ').slice(-300))}[r.code]||('مشكلة: '+r.code),false);
   }finally{ RL.busy=false; rlShow(await APP.reellab.status()); }
