@@ -27,6 +27,9 @@ function readJson(f) { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } ca
 
 // the quick update currently in use (if it is newer than the installed program and fits this core)
 function hotInfo() {
+  // a copy run from the source code (npx electron .) — e.g. a test of a branch — never loads updates from GitHub,
+  // otherwise it would replace itself with the published version and lose what is being tested
+  if (!app.isPackaged) return null;
   const cur = readJson(path.join(HOT(), 'current.json'));
   if (!cur || !cur.version || (cur.shell || 0) > SHELL || cmp(cur.version, app.getVersion()) <= 0) return null;
   const dir = path.join(HOT(), cur.version);
@@ -85,6 +88,7 @@ async function fullUpdate(info) {
 }
 
 async function check() {
+  if (!app.isPackaged) { set({ status: 'latest', version: version(), error: '' }); return state; }
   if (busy) return state; busy = true;
   try {
     set({ status: 'checking', error: '' });
@@ -111,6 +115,7 @@ function installNow(reopen = true) {
 }
 
 function start(onState) {
+  if (!app.isPackaged) { notify = onState || notify; state = { ...state, status: 'latest', version: version() }; return; }   // test copies: no auto-update
   notify = onState || notify;
   setTimeout(check, 8000);
   setInterval(check, 4 * 3600 * 1000);
