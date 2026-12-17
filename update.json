@@ -1,12 +1,12 @@
 {
- "version": "1.22.3",
- "shell": 6,
- "notes": "الأدوات بقت بتفتح على الشاشة كلها، والشريط بيقفل لوحده بعد ما تختار أداة",
+ "version": "1.23.0",
+ "shell": 7,
+ "notes": "جديد: ريل لاب جوه البرنامج. فوق فيه اختيار بين إسلام أيمن ستوديو وريل لاب",
  "app": {
   "files": {
    "audiolab.js": "cc7871fd005b3bd1d210ca0bf38d57849589c0287148c5abfb42fe5a05921e57",
    "fp.js": "6e9830e633eb606279d6a53df68bc49acaac2c0f71f7e34ad0cf564ff0d8f762",
-   "i18n-en.js": "c0ad90e7000b4bb88f52a4ec324b7a33442be9d00f9dda12ef3a875620da83cf",
+   "i18n-en.js": "889e132ac7e1f0420e4dc52be9bc23ff77feaaac1908a5b7af0e15daf51f36f1",
    "i18n.js": "9cab868895bfea1e75c2e5e6a00fcb2d6b092751333cde48fb01df00acf852c6",
    "icons/cdj.png": "d25420ec2ef0fc4d080e0d9a56bebe485edc210802134c178d12a0cd8a3013cc",
    "icons/charts.png": "6996e903d30c29f343c50d46959d9f39ca3e8e5bca4cff8c187e4545ddb80240",
@@ -20,7 +20,7 @@
    "icons/reels.png": "66b17d8d095a0f8d0a33d15650ff9ec27d77b353ff280ddb10a593712432219e",
    "icons/sampler.png": "8cc5b7404572c8ba2cb180a9fc13454ca3d9ee47f5682bbbd76a26ef5b9c765d",
    "icons/speaker.png": "496ee096b63389fcd2dd15a09d43ce4a4b28bf6dc02196289093d8441d6b5e07",
-   "index.html": "1de28e9975026091f95460b43ba8511bbe0e1ad868e5b19b76061ac9ee0dfd15",
+   "index.html": "ca657266a1b23e239f2b961f6ab8c43b22bffb1372e2c5ac3dae7bbaf109706e",
    "lame.min.js": "15d285e2587b3bdbfd18a68de6ce07cc074f7480a82c3815da2dc1c348ec6df4",
    "lib/html2canvas.min.js": "e87e550794322e574a1fda0c1549a3c70dae5a93d9113417a429016838eab8cb",
    "lib/jspdf.umd.min.js": "85ba2cc3ff858a20fa49fe6e457bec863ea40b55a9f3725e58a940e62f6f61a4"
@@ -31,7 +31,7 @@
    "Windows-Setup/setup00.part",
    "Windows-Setup/setup01.part"
   ],
-  "size": 191415382,
-  "sha256": "ceea32384a20f987a3a4db18e6143c7a88dc6f4e7fe0a9ca5e514c4d1928f778"
+  "size": 156318403,
+  "sha256": "b34d58eebeace639cfcbf92ec0e0dc9c3d2e04bc5fcf4880926fc27bc55fb9d4"
  }
 }

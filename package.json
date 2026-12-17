@@ -1,7 +1,7 @@
 {
   "name": "islam-ayman-studio",
   "productName": "Islam Ayman Studio",
-  "version": "1.19.0",
+  "version": "1.23.0",
   "description": "Islam Ayman Studio: Franco names, covers, playlists, quality, tag remover and mix track ID",
   "main": "main.js",
   "author": "DJ Islam Ayman",
@@ -27,7 +27,13 @@
       "updater.js",
       "reellab.js",
       "app/**",
-      "build/icon.png"
+      "build/icon.png",
+      "!Windows-Setup/**",
+      "!build-tools/**",
+      "!models/**",
+      "!dist/**",
+      "!*.md",
+      "!update.json"
     ],
     "publish": null,
     "directories": {
@@ -47,7 +53,13 @@
       "files": [
         "!node_modules/onnxruntime-node/bin/napi-v6/darwin/**",
         "!node_modules/onnxruntime-node/bin/napi-v6/win32/arm64/**",
-        "!node_modules/onnxruntime-node/bin/napi-v6/linux/**"
+        "!node_modules/onnxruntime-node/bin/napi-v6/linux/**",
+        "!Windows-Setup/**",
+        "!build-tools/**",
+        "!models/**",
+        "!dist/**",
+        "!*.md",
+        "!update.json"
       ]
     },
     "nsis": {
