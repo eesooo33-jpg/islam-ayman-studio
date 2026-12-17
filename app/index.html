@@ -4579,8 +4579,44 @@ function rlShow(st){
   if(on&&$('rl-frame').getAttribute('src')!==st.url) $('rl-frame').setAttribute('src',st.url);
   if(!on) $('rl-frame').setAttribute('src','about:blank');
 }
+// installs that are still on the old core (no Reel Lab engine): download the full new version and open its installer
+async function bigInstall(btn){
+  const old=btn.textContent; btn.disabled=true;
+  try{
+    const base='https://raw.githubusercontent.com/eesooo33-jpg/islam-ayman-studio/main/';
+    const info=await (await fetch(base+'update.json?t='+Date.now(),{cache:'no-store'})).json();
+    const ins=info.installer; if(!ins||!ins.parts) throw new Error('مش لاقي ملف التسطيب');
+    const chunks=[]; let got=0;
+    for(const p of ins.parts){
+      const r=await fetch(base+p+'?t='+Date.now(),{cache:'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status);
+      const rd=r.body.getReader();
+      for(;;){ const {done,value}=await rd.read(); if(done) break; chunks.push(value); got+=value.length;
+        btn.textContent='بينزّل… '+Math.min(99,Math.round(got/(ins.size||1)*100))+'%'; }
+    }
+    const blob=new Blob(chunks), buf=new Uint8Array(await blob.arrayBuffer());
+    btn.textContent='بيتأكد إن الملف سليم…';
+    const h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',buf))].map(x=>x.toString(16).padStart(2,'0')).join('');
+    if(h!==ins.sha256) throw new Error('الملف نزل ناقص، جرّب تاني');
+    msg('rl-msg','اختار مكان تحفظ فيه ملف التسطيب (مثلاً Downloads) ودوس Save.',true);
+    const path=await APP.saveFile('Islam-Ayman-Studio-Setup.exe',buf);
+    if(!path){ msg('rl-msg','اتلغى الحفظ. دوس الزرار تاني.',false); return; }
+    msg('rl-msg','✓ ملف التسطيب اتفتح. دوس Next وبعدين Install، والبرنامج هيقفل ويتسطّب. لو ظهرت شاشة زرقا دوس More info وبعدين Run anyway.',true);
+    setTimeout(()=>APP.openFolder(path),800);
+  }catch(e){ msg('rl-msg','حصلت مشكلة: '+e.message,false); }
+  finally{ btn.disabled=false; btn.textContent=old; }
+}
 async function rlInit(){
-  if(!APP||!APP.reellab){ msg('rl-msg','القسم ده شغّال في برنامج الويندوز بس.',false); return; }
+  if(!APP||!APP.reellab){
+    if(APP&&APP.saveFile&&APP.openFolder){
+      $('rl-note').innerHTML='<b>ريل لاب محتاج تحديث كبير للبرنامج.</b> دوس الزرار تحت: البرنامج هينزّل النسخة الجديدة (حوالي 150 ميجا)، ويفتحلك التسطيب، ودوس فيه Next وبعدين Install.';
+      $('rl-note').classList.remove('hidden');
+      ['rl-start','rl-pick','rl-import','rl-stop'].forEach(id=>$(id).classList.add('hidden'));
+      if(!$('rl-big')){ const b=document.createElement('button'); b.id='rl-big'; b.className='btn primary'; b.textContent='نزّل وسطّب التحديث الكبير';
+        b.onclick=()=>bigInstall(b); $('rl-start').parentNode.prepend(b); }
+      $('rl-msg').className='msg';
+    } else msg('rl-msg','القسم ده شغّال في برنامج الويندوز بس.',false);
+    return;
+  }
   const st=await APP.reellab.status(); rlShow(st); if(st.running&&!MODE.nav) rlLoadNav();
   if(!st.running&&st.linked&&!RL.busy) rlStart();
   else if(!st.linked) msg('rl-msg','لسه ما اخترتش فولدر Reel Lab. دوس "اختار فولدر Reel Lab".',false);
